@@ -1,0 +1,13 @@
+-- Optional development seed script.
+-- Note: Do NOT run in production. First create an owner account through the app's
+-- "Register Gym" screen (/register), which automatically creates the gym, user,
+-- and gym_settings rows. Replace <YOUR_GYM_ID> below if you want sample plans.
+
+-- Example membership plans for quick testing:
+-- INSERT INTO public.membership_plans (gym_id, name, description, plan_type, duration_months, duration_days, price, is_active)
+-- VALUES
+--   ('<YOUR_GYM_ID>', 'Monthly Basic', 'Full gym floor access for 1 month', 'monthly', 1, NULL, 1200, true),
+--   ('<YOUR_GYM_ID>', 'Quarterly Saver', '3 months access with free diet sheet', 'quarterly', 3, NULL, 3200, true),
+--   ('<YOUR_GYM_ID>', 'Half-Yearly Pro', '6 months full access', 'half_yearly', 6, NULL, 6000, true),
+--   ('<YOUR_GYM_ID>', 'Yearly Annual', '12 months unlimited access', 'yearly', 12, NULL, 10500, true),
+--   ('<YOUR_GYM_ID>', '15-Day Trial', 'Short trial membership', 'custom', NULL, 15, 650, true);

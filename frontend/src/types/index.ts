@@ -1,0 +1,150 @@
+export type PlanType = 'monthly' | 'quarterly' | 'half_yearly' | 'yearly' | 'custom';
+
+export type MemberStatus =
+  | 'active'
+  | 'expiring_soon'
+  | 'expired'
+  | 'pending_payment'
+  | 'suspended';
+
+export type PaymentStatus = 'pending' | 'pending_verification' | 'paid' | 'rejected';
+
+export type PaymentMethod = 'upi_qr' | 'cash' | 'bank_transfer' | 'other';
+
+export interface Gym {
+  id: string;
+  name: string;
+  slug: string;
+  owner_email: string;
+  phone: string | null;
+  address: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface GymSettings {
+  id: string;
+  gym_id: string;
+  upi_id: string | null;
+  upi_qr_url: string | null;
+  upi_qr_path: string | null;
+  payment_instructions: string;
+  member_id_prefix: string;
+  member_seq: number;
+  expiring_soon_days: number;
+  currency: string;
+}
+
+export interface OwnerProfile {
+  id: string;
+  gymId: string;
+  email: string;
+  fullName: string;
+  role: 'owner';
+}
+
+export interface MembershipPlan {
+  id: string;
+  gym_id?: string;
+  name: string;
+  description: string | null;
+  plan_type: PlanType;
+  duration_months: number | null;
+  duration_days: number | null;
+  price: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface MembershipRecord {
+  id: string;
+  plan_id?: string;
+  plan_name_snapshot: string;
+  fee_snapshot: number;
+  start_date: string;
+  end_date: string;
+  status: MemberStatus | 'cancelled';
+  is_renewal: boolean;
+  previous_membership_id?: string | null;
+  created_at: string;
+}
+
+export interface MemberRecord {
+  id: string;
+  member_code: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+  is_active: boolean;
+  current_status: MemberStatus;
+  created_at: string;
+  memberships?: MembershipRecord[];
+  current_membership?: MembershipRecord | null;
+}
+
+export interface PaymentRecord {
+  id: string;
+  member_id: string;
+  membership_id: string;
+  plan_id: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  utr_number: string | null;
+  screenshot_path: string | null;
+  screenshot_url?: string | null;
+  status: PaymentStatus;
+  submission_token?: string;
+  submitted_at: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  rejection_reason: string | null;
+  notes: string | null;
+  created_at: string;
+  members?: {
+    id: string;
+    member_code: string;
+    full_name: string;
+    phone: string;
+  } | null;
+  membership_plans?: {
+    id?: string;
+    name: string;
+    plan_type?: PlanType;
+  } | null;
+  memberships?: {
+    id: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    is_renewal: boolean;
+  } | null;
+}
+
+export interface DashboardOverview {
+  stats: {
+    total_members: number;
+    active_members: number;
+    expiring_soon: number;
+    expired_members: number;
+    pending_payment_members: number;
+    suspended_members: number;
+    new_this_month: number;
+    pending_payments: number;
+    pending_verification: number;
+    pending_amount: number;
+    total_collected: number;
+    monthly_collected: number;
+  };
+  monthly_chart: Array<{ key: string; label: string; collected: number }>;
+  status_distribution: Array<{ name: string; value: number; color: string }>;
+  expiring_soon_list: Array<{
+    id: string;
+    end_date: string;
+    status: string;
+    plan_name_snapshot: string;
+    members: { id: string; member_code: string; full_name: string; phone: string } | null;
+  }>;
+  recent_payments: PaymentRecord[];
+  as_of_date: string;
+}

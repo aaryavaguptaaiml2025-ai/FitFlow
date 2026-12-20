@@ -1,0 +1,331 @@
+import { Router } from 'express';
+import { supabaseAdmin } from '../config/supabase.js';
+import { publicWriteLimiter } from '../middleware/rateLimit.js';
+import { imageUpload, uploadPaymentProof } from '../services/storage.service.js';
+import { calculateMembershipEndDate, type PlanType } from '../utils/dates.js';
+import { AppError, mapPostgresError } from '../utils/errors.js';
+import { publicRegisterMemberSchema, submitPaymentProofSchema } from '../utils/validation.js';
+
+const router = Router();
+
+/**
+ * GET /api/public/gyms/:slug
+ * Public registration page metadata (only non-sensitive gym info + active plans).
+ */
+router.get('/gyms/:slug', async (req, res, next) => {
+  try {
+    const slug = String(req.params.slug || '').toLowerCase().trim();
+
+    const { data: gym, error: gymErr } = await supabaseAdmin
+      .from('gyms')
+      .select('id, name, slug, phone, address, is_active')
+      .eq('slug', slug)
+      .maybeSingle();
+
+    if (gymErr) throw mapPostgresError(gymErr);
+    if (!gym || !gym.is_active) {
+      throw new AppError('Gym registration page not found.', 404);
+    }
+
+    const [{ data: plans, error: plansErr }, { data: settings }] = await Promise.all([
+      supabaseAdmin
+        .from('membership_plans')
+        .select('id, name, description, plan_type, duration_months, duration_days, price')
+        .eq('gym_id', gym.id)
+        .eq('is_active', true)
+        .order('price', { ascending: true }),
+      supabaseAdmin
+        .from('gym_settings')
+        .select('currency, upi_id, upi_qr_url, payment_instructions')
+        .eq('gym_id', gym.id)
+        .maybeSingle(),
+    ]);
+
+    if (plansErr) throw mapPostgresError(plansErr);
+
+    res.json({
+      gym: {
+        name: gym.name,
+        slug: gym.slug,
+        phone: gym.phone,
+        address: gym.address,
+      },
+      currency: settings?.currency || 'INR',
+      has_upi_qr: Boolean(settings?.upi_qr_url || settings?.upi_id),
+      plans: plans ?? [],
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/public/gyms/:slug/register
+ * Member registers via gym QR code.
+ * Fee is ALWAYS read from membership_plans server-side (never trusted from client).
+ * Initial payment status is ALWAYS 'pending'.
+ */
+router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) => {
+  try {
+    const slug = String(req.params.slug || '').toLowerCase().trim();
+    const input = publicRegisterMemberSchema.parse(req.body);
+
+    const { data: gym, error: gymErr } = await supabaseAdmin
+      .from('gyms')
+      .select('id, name, slug, is_active')
+      .eq('slug', slug)
+      .maybeSingle();
+
+    if (gymErr) throw mapPostgresError(gymErr);
+    if (!gym || !gym.is_active) {
+      throw new AppError('Gym registration page not found.', 404);
+    }
+
+    // Look up plan inside THIS gym only
+    const { data: plan, error: planErr } = await supabaseAdmin
+      .from('membership_plans')
+      .select('id, name, plan_type, duration_months, duration_days, price, is_active')
+      .eq('id', input.plan_id)
+      .eq('gym_id', gym.id)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (planErr) throw mapPostgresError(planErr);
+    if (!plan) {
+      throw new AppError('Selected membership plan is unavailable.', 400);
+    }
+
+    const endDate = calculateMembershipEndDate(
+      input.start_date,
+      plan.plan_type as PlanType,
+      plan.duration_months,
+      plan.duration_days
+    );
+
+    const { data: memberCode, error: codeErr } = await supabaseAdmin.rpc('generate_member_code', {
+      p_gym_id: gym.id,
+    });
+    if (codeErr || !memberCode) throw mapPostgresError(codeErr);
+
+    const { data: member, error: memErr } = await supabaseAdmin
+      .from('members')
+      .insert({
+        gym_id: gym.id,
+        member_code: memberCode,
+        full_name: input.full_name,
+        phone: input.phone,
+        is_active: true,
+        current_status: 'pending_payment',
+      })
+      .select('id, member_code, full_name, phone, current_status')
+      .single();
+
+    if (memErr || !member) throw mapPostgresError(memErr);
+
+    const { data: membership, error: msErr } = await supabaseAdmin
+      .from('memberships')
+      .insert({
+        gym_id: gym.id,
+        member_id: member.id,
+        plan_id: plan.id,
+        plan_name_snapshot: plan.name,
+        fee_snapshot: plan.price,
+        start_date: input.start_date,
+        end_date: endDate,
+        status: 'pending_payment',
+        is_renewal: false,
+      })
+      .select('id, plan_name_snapshot, fee_snapshot, start_date, end_date, status')
+      .single();
+
+    if (msErr || !membership) {
+      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      throw mapPostgresError(msErr);
+    }
+
+    const { data: payment, error: payErr } = await supabaseAdmin
+      .from('payments')
+      .insert({
+        gym_id: gym.id,
+        member_id: member.id,
+        membership_id: membership.id,
+        plan_id: plan.id,
+        amount: plan.price,
+        payment_method: 'upi_qr',
+        status: 'pending',
+      })
+      .select('id, amount, status, submission_token')
+      .single();
+
+    if (payErr || !payment) {
+      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      throw mapPostgresError(payErr);
+    }
+
+    res.status(201).json({
+      message: 'Registration successful! Please complete payment using the gym UPI QR code.',
+      submission_token: payment.submission_token,
+      member,
+      membership,
+      payment: {
+        id: payment.id,
+        amount: payment.amount,
+        status: payment.status,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/public/payments/:token
+ * Member views their own registration confirmation, UPI QR code, and payment verification status.
+ * Uses unguessable opaque submission_token — never exposes other members' data.
+ */
+router.get('/payments/:token', async (req, res, next) => {
+  try {
+    const token = String(req.params.token || '').trim();
+    if (!token || token.length < 16) {
+      throw new AppError('Invalid payment link.', 404);
+    }
+
+    const { data: payment, error } = await supabaseAdmin
+      .from('payments')
+      .select(`
+        id, gym_id, amount, status, utr_number, screenshot_path, submitted_at, verified_at, rejection_reason, created_at,
+        members ( member_code, full_name, phone, current_status ),
+        memberships ( plan_name_snapshot, start_date, end_date, status )
+      `)
+      .eq('submission_token', token)
+      .maybeSingle();
+
+    if (error) throw mapPostgresError(error);
+    if (!payment) {
+      throw new AppError('Payment record not found.', 404);
+    }
+
+    const [{ data: gym }, { data: settings }] = await Promise.all([
+      supabaseAdmin.from('gyms').select('name, slug, phone, address').eq('id', payment.gym_id).single(),
+      supabaseAdmin
+        .from('gym_settings')
+        .select('upi_id, upi_qr_url, payment_instructions, currency')
+        .eq('gym_id', payment.gym_id)
+        .single(),
+    ]);
+
+    res.json({
+      gym,
+      payment_info: {
+        upi_id: settings?.upi_id || null,
+        upi_qr_url: settings?.upi_qr_url || null,
+        payment_instructions: settings?.payment_instructions || '',
+        currency: settings?.currency || 'INR',
+      },
+      member: Array.isArray(payment.members) ? payment.members[0] : payment.members,
+      membership: Array.isArray(payment.memberships) ? payment.memberships[0] : payment.memberships,
+      payment: {
+        id: payment.id,
+        amount: payment.amount,
+        status: payment.status,
+        utr_number: payment.utr_number,
+        has_screenshot: Boolean(payment.screenshot_path),
+        submitted_at: payment.submitted_at,
+        verified_at: payment.verified_at,
+        rejection_reason: payment.rejection_reason,
+        created_at: payment.created_at,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/public/payments/:token/submit
+ * Member submits (or resubmits after rejection) UTR/reference number and optional screenshot.
+ * NEVER auto-approves — status always becomes 'pending_verification'.
+ */
+router.post(
+  '/payments/:token/submit',
+  publicWriteLimiter,
+  imageUpload.single('screenshot'),
+  async (req, res, next) => {
+    try {
+      const token = String(req.params.token || '').trim();
+      if (!token || token.length < 16) {
+        throw new AppError('Invalid payment link.', 404);
+      }
+
+      const input = submitPaymentProofSchema.parse(req.body);
+
+      const { data: payment, error: fetchErr } = await supabaseAdmin
+        .from('payments')
+        .select('id, gym_id, status')
+        .eq('submission_token', token)
+        .maybeSingle();
+
+      if (fetchErr) throw mapPostgresError(fetchErr);
+      if (!payment) {
+        throw new AppError('Payment record not found.', 404);
+      }
+
+      if (payment.status === 'paid') {
+        throw new AppError('This payment has already been verified and approved.', 400);
+      }
+
+      if (payment.status === 'pending_verification') {
+        throw new AppError(
+          'Your payment reference is already submitted and awaiting gym owner verification.',
+          409
+        );
+      }
+
+      // Check for duplicate active/paid UTR inside the same gym
+      const { data: duplicate } = await supabaseAdmin
+        .from('payments')
+        .select('id')
+        .eq('gym_id', payment.gym_id)
+        .neq('id', payment.id)
+        .ilike('utr_number', input.utr_number)
+        .in('status', ['pending_verification', 'paid'])
+        .maybeSingle();
+
+      if (duplicate) {
+        throw new AppError(
+          'This UTR / reference number has already been submitted. Please verify your transaction reference.',
+          409
+        );
+      }
+
+      let screenshotPath: string | undefined;
+      if (req.file) {
+        screenshotPath = await uploadPaymentProof(payment.gym_id, payment.id, req.file);
+      }
+
+      const { data: updated, error: updateErr } = await supabaseAdmin
+        .from('payments')
+        .update({
+          utr_number: input.utr_number,
+          ...(screenshotPath ? { screenshot_path: screenshotPath } : {}),
+          status: 'pending_verification',
+          submitted_at: new Date().toISOString(),
+          rejection_reason: null,
+        })
+        .eq('id', payment.id)
+        .select('id, amount, status, utr_number, submitted_at')
+        .single();
+
+      if (updateErr) throw mapPostgresError(updateErr);
+
+      res.json({
+        message: 'Payment reference submitted! Status is now Pending Verification by the gym owner.',
+        payment: updated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+export default router;

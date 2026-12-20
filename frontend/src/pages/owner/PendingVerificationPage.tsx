@@ -1,0 +1,280 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  Check,
+  X,
+  Image as ImageIcon,
+  AlertTriangle,
+  RefreshCw,
+} from 'lucide-react';
+import { apiRequest } from '../../lib/api';
+import { formatCurrency, formatDateTime } from '../../lib/format';
+import { useAuth } from '../../context/AuthContext';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Modal } from '../../components/ui/Modal';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Spinner } from '../../components/ui/Spinner';
+import type { PaymentRecord } from '../../types';
+
+export function PendingVerificationPage() {
+  const { settings, refreshPendingCount } = useAuth();
+  const currency = settings?.currency || 'INR';
+
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
+  const [approving, setApproving] = useState<PaymentRecord | null>(null);
+  const [rejecting, setRejecting] = useState<PaymentRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest<{ payments: PaymentRecord[] }>('/api/payments/pending-verification');
+      setPayments(res.payments);
+      await refreshPendingCount();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load pending payments.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 4000);
+  };
+
+  const handleApprove = async () => {
+    if (!approving) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/payments/${approving.id}/approve`, {
+        method: 'POST',
+        body: {},
+      });
+      setApproving(null);
+      showToast('Payment approved! Membership has been activated / renewed.');
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to approve payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejecting) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/payments/${rejecting.id}/reject`, {
+        method: 'POST',
+        body: { reason: rejectReason.trim() },
+      });
+      setRejecting(null);
+      setRejectReason('');
+      showToast('Payment rejected. Member can resubmit corrected UTR details.');
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to reject payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Pending Verification</h1>
+          <p className="text-sm text-slate-500">
+            Verify each UTR reference in your bank or UPI app before approving
+          </p>
+        </div>
+        <button type="button" onClick={() => void load()} className="btn-secondary">
+          <RefreshCw className="h-4 w-4" /> Refresh
+        </button>
+      </div>
+
+      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+        <p>
+          <strong>Important:</strong> Never rely only on a screenshot or UTR text. Always confirm the
+          exact amount credited in your bank account or UPI app (GPay / PhonePe / Paytm) before clicking Approve.
+        </p>
+      </div>
+
+      {toast && (
+        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          {toast}
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <Spinner label="Loading verification queue..." />
+      ) : payments.length === 0 ? (
+        <EmptyState
+          icon={ShieldCheck}
+          title="All caught up!"
+          description="There are no UPI payments waiting for manual verification right now."
+        />
+      ) : (
+        <div className="grid gap-4">
+          {payments.map((p) => (
+            <div key={p.id} className="card p-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {p.members ? (
+                      <Link
+                        to={`/members/${p.members.id}`}
+                        className="text-base font-semibold text-slate-900 hover:text-green-700"
+                      >
+                        {p.members.full_name}
+                      </Link>
+                    ) : (
+                      <span className="text-base font-semibold text-slate-900">Unknown Member</span>
+                    )}
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
+                      {p.members?.member_code}
+                    </span>
+                    <span className="text-xs text-slate-500">{p.members?.phone}</span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                    <div>
+                      <span className="text-xs text-slate-500">Amount: </span>
+                      <span className="font-bold text-slate-900">
+                        {formatCurrency(p.amount, currency)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-500">Plan: </span>
+                      <span className="font-medium text-slate-800">{p.membership_plans?.name || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-500">UTR / Ref: </span>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-900">
+                        {p.utr_number || '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-xs text-slate-500">Submitted: </span>
+                      <span className="text-xs text-slate-700">{formatDateTime(p.submitted_at)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {p.screenshot_url ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImg(p.screenshot_url!)}
+                      className="btn-secondary"
+                    >
+                      <ImageIcon className="h-4 w-4" /> View Screenshot
+                    </button>
+                  ) : (
+                    <span className="px-2 text-xs text-slate-400">No screenshot</span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRejecting(p);
+                      setRejectReason('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                  >
+                    <X className="h-4 w-4" /> Reject
+                  </button>
+
+                  <button type="button" onClick={() => setApproving(p)} className="btn-primary">
+                    <Check className="h-4 w-4" /> Approve
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Approve Confirm */}
+      <ConfirmDialog
+        open={Boolean(approving)}
+        onClose={() => setApproving(null)}
+        onConfirm={handleApprove}
+        title="Confirm Payment Receipt?"
+        message={
+          approving
+            ? `Have you verified ${formatCurrency(approving.amount, currency)} (UTR: ${
+                approving.utr_number
+              }) from ${approving.members?.full_name || 'this member'} in your bank / UPI app? Approving will mark this payment as Paid and activate/renew their membership.`
+            : ''
+        }
+        confirmLabel="Yes, Mark Paid & Activate"
+        loading={busy}
+      />
+
+      {/* Reject Modal */}
+      <Modal
+        open={Boolean(rejecting)}
+        onClose={() => setRejecting(null)}
+        title="Reject Payment"
+        subtitle="The member's membership will remain unpaid and they can resubmit a corrected UTR."
+      >
+        <form onSubmit={handleReject} className="space-y-4">
+          <div>
+            <label className="label-text">Reason for rejection *</label>
+            <textarea
+              required
+              minLength={3}
+              rows={3}
+              className="input-field"
+              placeholder="e.g. UTR not found in bank statement, or amount mismatch."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setRejecting(null)} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={busy} className="btn-danger">
+              {busy ? 'Rejecting...' : 'Reject Payment'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Screenshot Preview */}
+      <Modal
+        open={Boolean(previewImg)}
+        onClose={() => setPreviewImg(null)}
+        title="Submitted Payment Screenshot"
+        maxWidthClass="max-w-xl"
+      >
+        {previewImg && (
+          <img src={previewImg} alt="Payment proof" className="mx-auto max-h-[70vh] rounded-lg object-contain" />
+        )}
+      </Modal>
+    </div>
+  );
+}

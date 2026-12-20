@@ -1,0 +1,159 @@
+import { z } from 'zod';
+
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+export function normalizeSlug(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+export function normalizeUtr(utr: string): string {
+  return utr.trim().toUpperCase();
+}
+
+export function normalizePhone(phone: string): string {
+  return phone.replace(/[\s\-()]/g, '').trim();
+}
+
+export const registerOwnerSchema = z.object({
+  full_name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+  gym_name: z.string().trim().min(2, 'Gym name must be at least 2 characters').max(120),
+  gym_slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug can only contain lowercase letters, numbers, and hyphens')
+    .min(2)
+    .max(60)
+    .optional(),
+  email: z.string().trim().email('Enter a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+  phone: z.string().trim().max(20).optional(),
+  address: z.string().trim().max(250).optional(),
+});
+
+export const createPlanSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Plan name is required').max(80),
+    description: z.string().trim().max(300).optional().nullable(),
+    plan_type: z.enum(['monthly', 'quarterly', 'half_yearly', 'yearly', 'custom']),
+    duration_months: z.coerce.number().int().positive().max(120).optional().nullable(),
+    duration_days: z.coerce.number().int().positive().max(3650).optional().nullable(),
+    price: z.coerce.number().min(0, 'Price must be 0 or greater').max(10_000_000),
+    is_active: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (data.plan_type === 'custom' && (!data.duration_days || data.duration_days < 1)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['duration_days'],
+        message: 'Custom plans require a valid number of days',
+      });
+    }
+  });
+
+export const updatePlanSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(300).optional().nullable(),
+  plan_type: z.enum(['monthly', 'quarterly', 'half_yearly', 'yearly', 'custom']).optional(),
+  duration_months: z.coerce.number().int().positive().max(120).optional().nullable(),
+  duration_days: z.coerce.number().int().positive().max(3650).optional().nullable(),
+  price: z.coerce.number().min(0).max(10_000_000).optional(),
+  is_active: z.boolean().optional(),
+});
+
+export const publicRegisterMemberSchema = z.object({
+  full_name: z.string().trim().min(2, 'Full name is required').max(120),
+  phone: z
+    .string()
+    .transform(normalizePhone)
+    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number (7–15 digits)'),
+  plan_id: z.string().uuid('Select a valid membership plan'),
+  start_date: z.string().regex(isoDateRegex, 'Select a valid start date (YYYY-MM-DD)'),
+});
+
+export const submitPaymentProofSchema = z.object({
+  utr_number: z
+    .string()
+    .transform(normalizeUtr)
+    .refine(
+      (v) => /^[A-Z0-9\-]{6,35}$/.test(v),
+      'UTR / reference number must be 6–35 alphanumeric characters'
+    ),
+});
+
+export const createMemberOwnerSchema = z.object({
+  full_name: z.string().trim().min(2, 'Full name is required').max(120),
+  phone: z
+    .string()
+    .transform(normalizePhone)
+    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number'),
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')).nullable(),
+  notes: z.string().trim().max(500).optional().nullable(),
+  plan_id: z.string().uuid('Select a valid membership plan'),
+  start_date: z.string().regex(isoDateRegex, 'Select a valid start date'),
+  initial_payment_status: z.enum(['pending', 'paid']).default('pending'),
+  payment_method: z.enum(['upi_qr', 'cash', 'bank_transfer', 'other']).default('upi_qr'),
+  utr_number: z.string().trim().max(35).optional().nullable(),
+  payment_notes: z.string().trim().max(300).optional().nullable(),
+});
+
+export const updateMemberSchema = z.object({
+  full_name: z.string().trim().min(2).max(120).optional(),
+  phone: z
+    .string()
+    .transform(normalizePhone)
+    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number')
+    .optional(),
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')).nullable(),
+  notes: z.string().trim().max(500).optional().nullable(),
+  is_active: z.boolean().optional(),
+});
+
+export const renewMembershipSchema = z.object({
+  plan_id: z.string().uuid('Select a valid membership plan'),
+  start_date: z.string().regex(isoDateRegex, 'Select a valid start date'),
+  payment_status: z.enum(['pending', 'paid']).default('pending'),
+  payment_method: z.enum(['upi_qr', 'cash', 'bank_transfer', 'other']).default('upi_qr'),
+  utr_number: z.string().trim().max(35).optional().nullable(),
+  notes: z.string().trim().max(300).optional().nullable(),
+});
+
+export const approvePaymentSchema = z.object({
+  notes: z.string().trim().max(300).optional().nullable(),
+});
+
+export const rejectPaymentSchema = z.object({
+  reason: z.string().trim().min(3, 'Please provide a rejection reason (min 3 characters)').max(300),
+});
+
+export const updateSettingsSchema = z.object({
+  gym_name: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(20).optional().nullable(),
+  address: z.string().trim().max(250).optional().nullable(),
+  upi_id: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((v) => v === '' || /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+$/.test(v), 'Invalid UPI ID format (e.g. gymname@upi)')
+    .optional()
+    .nullable(),
+  payment_instructions: z.string().trim().max(1000).optional(),
+  member_id_prefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{1,8}$/, 'Prefix must be 1–8 uppercase letters or digits')
+    .optional(),
+  expiring_soon_days: z.coerce.number().int().min(1).max(30).optional(),
+  currency: z.string().trim().toUpperCase().length(3).optional(),
+});
+
+export const dateRangeQuerySchema = z.object({
+  from: z.string().regex(isoDateRegex).optional(),
+  to: z.string().regex(isoDateRegex).optional(),
+});
