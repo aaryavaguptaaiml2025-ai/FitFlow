@@ -20,12 +20,16 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin(origin, callback) {
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
-          return callback(null, true);
+      origin(origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
+        if (!origin) {
+          callback(null, true);
+          return;
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by CORS'));
       },
       credentials: true,
     })

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import multer from 'multer';
+import type { Request } from 'express';
+import multer, { type FileFilterCallback } from 'multer';
 import { supabaseAdmin } from '../config/supabase.js';
 import { AppError } from '../utils/errors.js';
 
@@ -18,7 +19,7 @@ export const imageUpload = multer({
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB
   },
-  fileFilter: (_req, file, cb) => {
+  fileFilter: (_req: Request, file: Express.Multer.File, cb: FileFilterCallback): void => {
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
       cb(new AppError('Only PNG, JPG, or WebP images are allowed.', 400));
       return;
