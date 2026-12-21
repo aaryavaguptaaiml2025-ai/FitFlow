@@ -27,7 +27,7 @@ router.use(requireOwner);
  */
 router.get('/', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     await syncGymStatuses(gymId);
 
     const search = String(req.query.search || '').trim();
@@ -87,7 +87,7 @@ router.get('/', async (req, res, next) => {
  */
 router.get('/:id', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const { id } = req.params;
     await syncGymStatuses(gymId);
 
@@ -144,7 +144,7 @@ router.get('/:id', async (req, res, next) => {
  */
 router.post('/', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const ownerId = req.authUser!.id;
     const input = createMemberOwnerSchema.parse(req.body);
 
@@ -272,7 +272,7 @@ router.post('/', async (req, res, next) => {
  */
 router.patch('/:id', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const { id } = req.params;
     const input = updateMemberSchema.parse(req.body);
 
@@ -314,7 +314,7 @@ router.patch('/:id', async (req, res, next) => {
  */
 router.post('/:id/renew', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const ownerId = req.authUser!.id;
     const { id } = req.params;
     const input = renewMembershipSchema.parse(req.body);
@@ -450,7 +450,7 @@ router.post('/:id/renew', async (req, res, next) => {
  */
 router.delete('/:id', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const { id } = req.params;
 
     const { data: existing, error: fetchErr } = await supabaseAdmin

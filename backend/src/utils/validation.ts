@@ -19,7 +19,34 @@ export function normalizePhone(phone: string): string {
   return phone.replace(/[\s\-()]/g, '').trim();
 }
 
+export const validateAccessCodeSchema = z.object({
+  access_code: z
+    .string()
+    .trim()
+    .min(6, 'Access code is required')
+    .max(64, 'Invalid access code format'),
+});
+
+export const createAccessCodeSchema = z.object({
+  expires_in_hours: z.coerce
+    .number()
+    .int()
+    .refine((v): v is 24 | 72 | 168 => v === 24 || v === 72 || v === 168, {
+      message: 'Expiration must be 24 hours, 3 days (72h), or 7 days (168h)',
+    }),
+  note: z.string().trim().max(150).optional().nullable(),
+});
+
+export const suspendGymSchema = z.object({
+  reason: z.string().trim().min(3, 'Please provide a suspension reason (min 3 characters)').max(300),
+});
+
 export const registerOwnerSchema = z.object({
+  access_code: z
+    .string({ required_error: 'Private access code is required' })
+    .trim()
+    .min(6, 'Private access code is required')
+    .max(64, 'Invalid access code format'),
   full_name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
   gym_name: z.string().trim().min(2, 'Gym name must be at least 2 characters').max(120),
   gym_slug: z
@@ -32,7 +59,7 @@ export const registerOwnerSchema = z.object({
     .optional(),
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters').max(100),
-  phone: z.string().trim().max(20).optional(),
+  phone: z.string().trim().min(7, 'Valid phone number is required').max(20),
   address: z.string().trim().max(250).optional(),
 });
 

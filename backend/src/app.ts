@@ -12,6 +12,7 @@ import paymentsRoutes from './routes/payments.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
 import publicRoutes from './routes/public.routes.js';
+import superAdminRoutes from './routes/superAdmin.routes.js';
 
 export function createApp() {
   const app = express();
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/reports', reportsRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/public', publicRoutes);
+  app.use('/api/super-admin', superAdminRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

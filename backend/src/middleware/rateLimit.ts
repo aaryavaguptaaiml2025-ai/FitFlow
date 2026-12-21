@@ -23,3 +23,11 @@ export const authWriteLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many registration attempts. Please try again later.' },
 });
+
+export const codeValidationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many access code attempts. Please wait 15 minutes and try again.' },
+});

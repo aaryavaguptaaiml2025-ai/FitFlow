@@ -15,7 +15,7 @@ router.use(requireOwner);
  */
 router.get('/overview', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     await syncGymStatuses(gymId);
 
     const today = getTodayDateString();

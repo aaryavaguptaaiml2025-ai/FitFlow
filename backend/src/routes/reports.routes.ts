@@ -15,7 +15,7 @@ router.use(requireOwner);
  */
 router.get('/summary', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     await syncGymStatuses(gymId);
 
     const { from, to } = dateRangeQuerySchema.parse(req.query);
@@ -130,7 +130,7 @@ router.get('/summary', async (req, res, next) => {
  */
 router.get('/export/payments.csv', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const { from, to } = dateRangeQuerySchema.parse(req.query);
 
     let query = supabaseAdmin
@@ -186,7 +186,7 @@ router.get('/export/payments.csv', async (req, res, next) => {
  */
 router.get('/export/members.csv', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     await syncGymStatuses(gymId);
 
     const { data, error } = await supabaseAdmin

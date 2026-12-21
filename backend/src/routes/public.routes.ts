@@ -18,12 +18,12 @@ router.get('/gyms/:slug', async (req, res, next) => {
 
     const { data: gym, error: gymErr } = await supabaseAdmin
       .from('gyms')
-      .select('id, name, slug, phone, address, is_active')
+      .select('id, name, slug, phone, address, is_active, status')
       .eq('slug', slug)
       .maybeSingle();
 
     if (gymErr) throw mapPostgresError(gymErr);
-    if (!gym || !gym.is_active) {
+    if (!gym || !gym.is_active || gym.status !== 'active') {
       throw new AppError('Gym registration page not found.', 404);
     }
 
@@ -72,12 +72,12 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
 
     const { data: gym, error: gymErr } = await supabaseAdmin
       .from('gyms')
-      .select('id, name, slug, is_active')
+      .select('id, name, slug, is_active, status')
       .eq('slug', slug)
       .maybeSingle();
 
     if (gymErr) throw mapPostgresError(gymErr);
-    if (!gym || !gym.is_active) {
+    if (!gym || !gym.is_active || gym.status !== 'active') {
       throw new AppError('Gym registration page not found.', 404);
     }
 

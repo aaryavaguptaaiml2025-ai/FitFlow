@@ -70,14 +70,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           settings?: GymSettings | null;
         } | null>('/api/auth/me');
 
-        if (!me || !me.user || !me.gym) {
+        if (!me || !me.user) {
           throw new Error('Owner profile response is incomplete or invalid.');
         }
 
+        if (me.user.role === 'owner' && !me.gym) {
+          throw new Error('Associated gym profile was not found.');
+        }
+
         setUser(me.user);
-        setGym(me.gym);
+        setGym(me.gym ?? null);
         setSettings(me.settings ?? null);
-        await refreshPendingCount();
+
+        if (me.user.role === 'owner' && me.gym?.status === 'active' && me.gym?.is_active) {
+          await refreshPendingCount();
+        } else {
+          setPendingVerificationCount(0);
+        }
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Failed to load owner profile.';

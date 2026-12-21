@@ -1,10 +1,13 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Clock, AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { Spinner } from './components/ui/Spinner';
+import { StatusBadge } from './components/ui/Badge';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterOwnerPage } from './pages/auth/RegisterOwnerPage';
+import { SuperAdminPage } from './pages/admin/SuperAdminPage';
 import { OverviewPage } from './pages/owner/OverviewPage';
 import { MembersPage } from './pages/owner/MembersPage';
 import { MemberProfilePage } from './pages/owner/MemberProfilePage';
@@ -16,8 +19,51 @@ import { SettingsPage } from './pages/owner/SettingsPage';
 import { PublicRegisterPage } from './pages/public/PublicRegisterPage';
 import { MemberPaymentPage } from './pages/public/MemberPaymentPage';
 
+function GymActivationGate() {
+  const { gym, refreshProfile, signOut } = useAuth();
+  const isSuspended = gym?.status === 'suspended';
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <div className="card w-full max-w-md p-6 text-center sm:p-8">
+        <div
+          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
+            isSuspended ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+          }`}
+        >
+          {isSuspended ? <AlertTriangle className="h-6 w-6" /> : <Clock className="h-6 w-6" />}
+        </div>
+
+        <h1 className="mt-4 text-xl font-bold text-slate-900">
+          {isSuspended ? 'Gym Account Suspended' : 'Awaiting Super Admin Activation'}
+        </h1>
+
+        <div className="mt-2 flex justify-center">
+          <StatusBadge status={gym?.status || 'pending_approval'} />
+        </div>
+
+        <p className="mt-3 text-sm text-slate-600">
+          {isSuspended
+            ? gym?.suspended_reason ||
+              'Your gym account has been suspended by the platform administrator.'
+            : `Your gym (${gym?.name}) is registered, but dashboard access and member QR registration remain locked until the platform Super Admin verifies and activates your account.`}
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <button type="button" onClick={() => void refreshProfile()} className="btn-secondary">
+            <RefreshCw className="h-4 w-4" /> Check Status
+          </button>
+          <button type="button" onClick={() => void signOut()} className="btn-primary">
+            <LogOut className="h-4 w-4" /> Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, gym, loading } = useAuth();
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -28,7 +74,31 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+  if (user.role === 'super_admin') {
+    return <Navigate to="/super-admin" replace />;
+  }
+  if (!gym || gym.status !== 'active' || !gym.is_active) {
+    return <GymActivationGate />;
+  }
   return <AppLayout>{children}</AppLayout>;
+}
+
+function SuperAdminRoute({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Spinner label="Checking Super Admin session..." />
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'super_admin') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <>{children}</>;
 }
 
 export function App() {
@@ -40,9 +110,19 @@ export function App() {
           <Route path="/join/:slug" element={<PublicRegisterPage />} />
           <Route path="/pay/:token" element={<MemberPaymentPage />} />
 
-          {/* Owner Auth */}
+          {/* Owner & Super Admin Auth */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterOwnerPage />} />
+
+          {/* Platform Super Admin */}
+          <Route
+            path="/super-admin"
+            element={
+              <SuperAdminRoute>
+                <SuperAdminPage />
+              </SuperAdminRoute>
+            }
+          />
 
           {/* Protected Owner Dashboard */}
           <Route

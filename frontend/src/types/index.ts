@@ -11,6 +11,10 @@ export type PaymentStatus = 'pending' | 'pending_verification' | 'paid' | 'rejec
 
 export type PaymentMethod = 'upi_qr' | 'cash' | 'bank_transfer' | 'other';
 
+export type GymStatus = 'pending_approval' | 'pending_payment' | 'active' | 'suspended';
+
+export type AccessCodeStatus = 'unused' | 'used' | 'expired' | 'revoked';
+
 export interface Gym {
   id: string;
   name: string;
@@ -19,6 +23,9 @@ export interface Gym {
   phone: string | null;
   address: string | null;
   is_active: boolean;
+  status: GymStatus;
+  activated_at?: string | null;
+  suspended_reason?: string | null;
   created_at: string;
 }
 
@@ -37,10 +44,31 @@ export interface GymSettings {
 
 export interface OwnerProfile {
   id: string;
-  gymId: string;
+  gymId: string | null;
   email: string;
   fullName: string;
-  role: 'owner';
+  role: 'owner' | 'super_admin';
+}
+
+export interface AccessCodeRecord {
+  id: string;
+  status: AccessCodeStatus;
+  raw_status: 'unused' | 'used' | 'revoked';
+  expires_in_hours: number;
+  note: string | null;
+  created_at: string;
+  expires_at: string;
+  redeemed_at: string | null;
+  revoked_at: string | null;
+  created_by_user: { id: string; full_name: string; email: string } | null;
+  redeemed_owner: { id: string; full_name: string; email: string } | null;
+  redeemed_gym: {
+    id: string;
+    name: string;
+    slug: string;
+    status: GymStatus;
+    is_active: boolean;
+  } | null;
 }
 
 export interface MembershipPlan {

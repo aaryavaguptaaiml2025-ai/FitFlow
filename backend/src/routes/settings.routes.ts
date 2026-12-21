@@ -10,7 +10,7 @@ router.use(requireOwner);
 
 router.get('/', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
 
     const [{ data: gym, error: gymErr }, { data: settings, error: setErr }] = await Promise.all([
       supabaseAdmin.from('gyms').select('*').eq('id', gymId).single(),
@@ -28,7 +28,7 @@ router.get('/', async (req, res, next) => {
 
 router.put('/', async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     const input = updateSettingsSchema.parse(req.body);
 
     const gymUpdates: Record<string, unknown> = {};
@@ -88,7 +88,7 @@ router.put('/', async (req, res, next) => {
  */
 router.post('/upi-qr', imageUpload.single('qr_image'), async (req, res, next) => {
   try {
-    const gymId = req.authUser!.gymId;
+    const gymId = req.authUser!.gymId!;
     if (!req.file) {
       throw new AppError('Please select a QR code image file to upload.', 400);
     }

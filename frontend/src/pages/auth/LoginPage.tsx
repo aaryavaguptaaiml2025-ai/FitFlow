@@ -1,18 +1,17 @@
 import React, { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { Dumbbell, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export function LoginPage() {
   const { signIn, user, configured, profileError } = useAuth();
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={user.role === 'super_admin' ? '/super-admin' : '/dashboard'} replace />;
   }
 
   const displayError = error || profileError || '';
@@ -23,7 +22,6 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signIn(email.trim(), password);
-      navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {
@@ -101,9 +99,9 @@ export function LoginPage() {
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-600">
-            New gym owner?{' '}
+            Have a private invite code?{' '}
             <Link to="/register" className="font-medium text-green-700 hover:underline">
-              Create your gym account
+              Register your gym
             </Link>
           </p>
         </div>

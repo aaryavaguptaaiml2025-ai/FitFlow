@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createAccessCodeSchema,
   createPlanSchema,
   publicRegisterMemberSchema,
-  submitPaymentProofSchema,
+  registerOwnerSchema,
   rejectPaymentSchema,
+  submitPaymentProofSchema,
 } from '../src/utils/validation.js';
 
 describe('validation schemas', () => {
@@ -55,5 +57,34 @@ describe('validation schemas', () => {
     assert.throws(() => rejectPaymentSchema.parse({ reason: 'no' }));
     const ok = rejectPaymentSchema.parse({ reason: 'UTR not found in bank statement' });
     assert.equal(ok.reason, 'UTR not found in bank statement');
+  });
+
+  it('requires private access_code and phone on gym owner registration', () => {
+    assert.throws(() =>
+      registerOwnerSchema.parse({
+        full_name: 'Owner Name',
+        gym_name: 'Iron Gym',
+        email: 'owner@irongym.com',
+        password: 'Password123',
+        phone: '9876543210',
+      })
+    );
+
+    const parsed = registerOwnerSchema.parse({
+      access_code: 'FIT-ABCD-EFGH-2345',
+      full_name: 'Owner Name',
+      gym_name: 'Iron Gym',
+      email: 'owner@irongym.com',
+      password: 'Password123',
+      phone: '9876543210',
+    });
+    assert.equal(parsed.access_code, 'FIT-ABCD-EFGH-2345');
+  });
+
+  it('restricts access code expiration to 24h, 72h, or 168h', () => {
+    assert.equal(createAccessCodeSchema.parse({ expires_in_hours: 24 }).expires_in_hours, 24);
+    assert.equal(createAccessCodeSchema.parse({ expires_in_hours: 72 }).expires_in_hours, 72);
+    assert.equal(createAccessCodeSchema.parse({ expires_in_hours: 168 }).expires_in_hours, 168);
+    assert.throws(() => createAccessCodeSchema.parse({ expires_in_hours: 48 }));
   });
 });
