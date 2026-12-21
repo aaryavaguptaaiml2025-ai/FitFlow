@@ -11,9 +11,11 @@ import {
   Mail,
   ExternalLink,
   Copy,
+  MessageCircle,
 } from 'lucide-react';
-import { apiRequest } from '../../lib/api';
+import { ApiError, apiRequest } from '../../lib/api';
 import {
+  buildWhatsAppReminderUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -37,7 +39,7 @@ import type {
 export function MemberProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { settings } = useAuth();
+  const { gym, settings } = useAuth();
   const { notify } = useToast();
   const currency = settings?.currency || 'INR';
 
@@ -51,6 +53,7 @@ export function MemberProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBlockedOpen, setDeleteBlockedOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
 
@@ -161,6 +164,36 @@ export function MemberProfilePage() {
     }
   };
 
+  const hasProtectedPayments = payments.some(
+    (p) => p.status === 'paid' || p.status === 'pending_verification'
+  );
+
+  const handleDeactivate = async () => {
+    if (!id || !member || !member.is_active) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/members/${id}`, {
+        method: 'PATCH',
+        body: { is_active: false },
+      });
+      setDeleteBlockedOpen(false);
+      notify('Member deactivated / suspended.');
+      await load();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to deactivate member.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteClick = () => {
+    if (hasProtectedPayments) {
+      setDeleteBlockedOpen(true);
+      return;
+    }
+    setDeleteOpen(true);
+  };
+
   const handleDelete = async () => {
     if (!id) return;
     setBusy(true);
@@ -169,7 +202,13 @@ export function MemberProfilePage() {
       notify('Member deleted permanently.');
       navigate('/members');
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to delete member.', 'error');
+      if (err instanceof ApiError && err.status === 409) {
+        setDeleteOpen(false);
+        setDeleteBlockedOpen(true);
+        void load();
+      } else {
+        notify(err instanceof Error ? err.message : 'Failed to delete member.', 'error');
+      }
       setBusy(false);
     }
   };
@@ -186,6 +225,20 @@ export function MemberProfilePage() {
     );
   }
 
+  const reminderMembership =
+    memberships.find((ms) => ms.status === 'expiring_soon' || ms.status === 'expired') ??
+    memberships[0];
+  const whatsappReminderUrl =
+    member.current_status === 'expiring_soon' || member.current_status === 'expired'
+      ? buildWhatsAppReminderUrl({
+          phone: member.phone,
+          memberName: member.full_name,
+          gymName: gym?.name || 'our gym',
+          endDate: reminderMembership?.end_date,
+          status: member.current_status,
+        })
+      : null;
+
   return (
     <PageTransition className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -198,6 +251,17 @@ export function MemberProfilePage() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          {whatsappReminderUrl && (
+            <a
+              href={whatsappReminderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-[#15803D] transition hover:bg-emerald-100"
+            >
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp Reminder
+            </a>
+          )}
           <button type="button" onClick={() => setRenewOpen(true)} className="btn-primary">
             <RefreshCw className="h-4 w-4 text-[#A6D957]" />
             Renew / Change Plan
@@ -217,7 +281,7 @@ export function MemberProfilePage() {
           </button>
           <button
             type="button"
-            onClick={() => setDeleteOpen(true)}
+            onClick={handleDeleteClick}
             className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50"
           >
             <Trash2 className="h-4 w-4" />
@@ -537,6 +601,43 @@ export function MemberProfilePage() {
         danger
         loading={busy}
       />
+
+      <Modal
+        open={deleteBlockedOpen}
+        onClose={() => setDeleteBlockedOpen(false)}
+        title="Cannot Delete Member"
+        maxWidthClass="max-w-md"
+      >
+        <p className="text-sm leading-relaxed text-[#68756B]">
+          <strong className="text-[#17251D]">{member.full_name}</strong> has paid or pending
+          verification payment records. Permanent deletion is blocked so your payment history stays
+          intact.
+          {member.is_active
+            ? ' You can deactivate this member instead to pause their gym access.'
+            : ' This member is already deactivated.'}
+        </p>
+        <div className="mt-6 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDeleteBlockedOpen(false)}
+            className="btn-secondary"
+            disabled={busy}
+          >
+            Close
+          </button>
+          {member.is_active && (
+            <button
+              type="button"
+              onClick={() => void handleDeactivate()}
+              className="btn-primary"
+              disabled={busy}
+            >
+              <Ban className="h-4 w-4 text-[#A6D957]" />
+              {busy ? 'Deactivating...' : 'Deactivate Instead'}
+            </button>
+          )}
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(previewImg)}

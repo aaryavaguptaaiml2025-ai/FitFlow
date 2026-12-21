@@ -2,17 +2,28 @@ import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { requireOwner } from '../middleware/auth.js';
 import { syncGymStatuses } from '../services/expiry.service.js';
+import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
 import { createProofSignedUrl } from '../services/storage.service.js';
 import {
   calculateMembershipEndDate,
   computeMembershipStatus,
   getTodayDateString,
-  resolveRenewalStartDate,
   type PlanType,
 } from '../utils/dates.js';
 import { AppError, mapPostgresError } from '../utils/errors.js';
 import {
+  deleteMemberSafely,
+  PROTECTED_PAYMENT_STATUSES,
+} from '../utils/memberDeletion.js';
+import {
+  buildCsvImportPreview,
+  executeCsvImport,
+  type CsvImportRepo,
+} from '../utils/memberImport.js';
+import { createMemberRenewal } from '../utils/memberRenewal.js';
+import {
   createMemberOwnerSchema,
+  csvImportSchema,
   normalizeUtr,
   renewMembershipSchema,
   updateMemberSchema,
@@ -76,6 +87,127 @@ router.get('/', async (req, res, next) => {
     });
 
     res.json({ members: enriched });
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function loadGymImportContext(gymId: string) {
+  const [{ data: plans, error: plansErr }, { data: existingMembers, error: memErr }, { data: settings }] =
+    await Promise.all([
+      supabaseAdmin
+        .from('membership_plans')
+        .select('id, name, price, is_active')
+        .eq('gym_id', gymId),
+      supabaseAdmin
+        .from('members')
+        .select('id, full_name, phone')
+        .eq('gym_id', gymId),
+      supabaseAdmin
+        .from('gym_settings')
+        .select('expiring_soon_days')
+        .eq('gym_id', gymId)
+        .maybeSingle(),
+    ]);
+
+  if (plansErr) throw mapPostgresError(plansErr);
+  if (memErr) throw mapPostgresError(memErr);
+
+  return {
+    plans: (plans ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: Number(p.price),
+      is_active: Boolean(p.is_active),
+    })),
+    existingMembers: existingMembers ?? [],
+    expiringSoonDays: settings?.expiring_soon_days ?? 3,
+  };
+}
+
+/**
+ * POST /api/members/import/preview
+ * Parses and validates CSV member import rows without saving anything.
+ */
+router.post('/import/preview', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const input = csvImportSchema.parse(req.body);
+    const context = await loadGymImportContext(gymId);
+
+    const preview = buildCsvImportPreview({
+      csvText: input.csv,
+      plans: context.plans,
+      existingMembers: context.existingMembers,
+      expiringSoonDays: context.expiringSoonDays,
+    });
+
+    res.json(preview);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/members/import
+ * Imports validated CSV rows (skips phone+name duplicates & errored rows, creates no payment records).
+ */
+router.post('/import', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const input = csvImportSchema.parse(req.body);
+    const context = await loadGymImportContext(gymId);
+
+    const repo: CsvImportRepo = {
+      async generateMemberCode(targetGymId) {
+        const { data, error } = await supabaseAdmin.rpc('generate_member_code', {
+          p_gym_id: targetGymId,
+        });
+        if (error || !data) throw mapPostgresError(error);
+        return data as string;
+      },
+      async insertMember(payload) {
+        const { data, error } = await supabaseAdmin
+          .from('members')
+          .insert(payload)
+          .select('id, member_code, full_name, phone')
+          .single();
+        if (error || !data) throw mapPostgresError(error);
+        return data;
+      },
+      async deleteMember(memberId) {
+        await supabaseAdmin.from('members').delete().eq('id', memberId).eq('gym_id', gymId);
+      },
+      async insertMembership(payload) {
+        const { data, error } = await supabaseAdmin
+          .from('memberships')
+          .insert(payload)
+          .select('id')
+          .single();
+        if (error || !data) throw mapPostgresError(error);
+        return data;
+      },
+      async syncGymStatuses(targetGymId) {
+        await syncGymStatuses(targetGymId);
+      },
+    };
+
+    const result = await executeCsvImport(repo, {
+      gymId,
+      csvText: input.csv,
+      plans: context.plans,
+      existingMembers: context.existingMembers,
+      expiringSoonDays: context.expiringSoonDays,
+    });
+
+    res.status(201).json({
+      ...result,
+      message: `Imported ${result.imported_count} member(s)${
+        result.skipped_duplicates > 0
+          ? `, skipped ${result.skipped_duplicates} duplicate(s)`
+          : ''
+      }.`,
+    });
   } catch (err) {
     next(err);
   }
@@ -355,80 +487,28 @@ router.post('/:id/renew', async (req, res, next) => {
       }
     }
 
-    // Find latest active/expiring_soon membership so early renewals preserve remaining coverage
-    const today = getTodayDateString();
-    const { data: activeMs } = await supabaseAdmin
-      .from('memberships')
-      .select('id, end_date')
-      .eq('gym_id', gymId)
-      .eq('member_id', member.id)
-      .in('status', ['active', 'expiring_soon'])
-      .gte('end_date', today)
-      .order('end_date', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const { startDate, isEarlyRenewal } = resolveRenewalStartDate(
-      input.start_date,
-      activeMs?.end_date,
-      today
-    );
-
-    const endDate = calculateMembershipEndDate(
-      startDate,
-      plan.plan_type as PlanType,
-      plan.duration_months,
-      plan.duration_days
-    );
-
-    const isPaid = input.payment_status === 'paid';
-    const membershipStatus = isPaid
-      ? computeMembershipStatus(endDate, today, settings?.expiring_soon_days ?? 3)
-      : 'pending_payment';
-
-    const { data: membership, error: msErr } = await supabaseAdmin
-      .from('memberships')
-      .insert({
-        gym_id: gymId,
-        member_id: member.id,
-        plan_id: plan.id,
-        plan_name_snapshot: plan.name,
-        fee_snapshot: plan.price,
-        start_date: startDate,
-        end_date: endDate,
-        status: membershipStatus,
-        is_renewal: true,
-        previous_membership_id: activeMs?.id ?? null,
-      })
-      .select('*')
-      .single();
-
-    if (msErr || !membership) throw mapPostgresError(msErr);
-
-    const { data: payment, error: payErr } = await supabaseAdmin
-      .from('payments')
-      .insert({
-        gym_id: gymId,
-        member_id: member.id,
-        membership_id: membership.id,
-        plan_id: plan.id,
-        amount: plan.price,
-        payment_method: input.payment_method,
-        utr_number: normalizedUtr,
-        status: isPaid ? 'paid' : 'pending',
-        verified_by: isPaid ? ownerId : null,
-        verified_at: isPaid ? new Date().toISOString() : null,
+    const { membership, payment, startDate, isEarlyRenewal } = await createMemberRenewal(
+      createSupabaseRenewalRepo(),
+      {
+        gymId,
+        memberId: member.id,
+        plan: {
+          id: plan.id,
+          name: plan.name,
+          plan_type: plan.plan_type as PlanType,
+          duration_months: plan.duration_months,
+          duration_days: plan.duration_days,
+          price: Number(plan.price),
+        },
+        requestedStartDate: input.start_date,
+        expiringSoonDays: settings?.expiring_soon_days ?? 3,
+        paymentStatus: input.payment_status,
+        paymentMethod: input.payment_method,
+        utrNumber: normalizedUtr,
         notes: input.notes || null,
-      })
-      .select('*')
-      .single();
-
-    if (payErr || !payment) {
-      await supabaseAdmin.from('memberships').delete().eq('id', membership.id);
-      throw mapPostgresError(payErr);
-    }
-
-    await syncGymStatuses(gymId);
+        verifiedBy: ownerId,
+      }
+    );
 
     res.status(201).json({
       membership,
@@ -446,30 +526,48 @@ router.post('/:id/renew', async (req, res, next) => {
 
 /**
  * DELETE /api/members/:id
- * Permanently deletes a member and their cascaded memberships/payments.
+ * Permanently deletes a member only if they have no paid or pending_verification payments.
  */
 router.delete('/:id', async (req, res, next) => {
   try {
     const gymId = req.authUser!.gymId!;
     const { id } = req.params;
 
-    const { data: existing, error: fetchErr } = await supabaseAdmin
-      .from('members')
-      .select('id')
-      .eq('id', id)
-      .eq('gym_id', gymId)
-      .maybeSingle();
+    await deleteMemberSafely(
+      {
+        async findMemberById(targetGymId, memberId) {
+          const { data, error } = await supabaseAdmin
+            .from('members')
+            .select('id')
+            .eq('id', memberId)
+            .eq('gym_id', targetGymId)
+            .maybeSingle();
+          if (error) throw mapPostgresError(error);
+          return data;
+        },
+        async countProtectedPayments(targetGymId, memberId) {
+          const { count, error } = await supabaseAdmin
+            .from('payments')
+            .select('id', { count: 'exact', head: true })
+            .eq('member_id', memberId)
+            .eq('gym_id', targetGymId)
+            .in('status', [...PROTECTED_PAYMENT_STATUSES]);
+          if (error) throw mapPostgresError(error);
+          return count ?? 0;
+        },
+        async deleteMember(targetGymId, memberId) {
+          const { error } = await supabaseAdmin
+            .from('members')
+            .delete()
+            .eq('id', memberId)
+            .eq('gym_id', targetGymId);
+          if (error) throw mapPostgresError(error);
+        },
+      },
+      gymId,
+      id
+    );
 
-    if (fetchErr) throw mapPostgresError(fetchErr);
-    if (!existing) throw new AppError('Member not found.', 404);
-
-    const { error } = await supabaseAdmin
-      .from('members')
-      .delete()
-      .eq('id', id)
-      .eq('gym_id', gymId);
-
-    if (error) throw mapPostgresError(error);
     res.json({ deleted: true, message: 'Member deleted permanently.' });
   } catch (err) {
     next(err);

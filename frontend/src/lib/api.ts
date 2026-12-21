@@ -11,9 +11,11 @@ function buildApiUrl(path: string): string {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  details?: unknown;
+  constructor(message: string, status: number, details?: unknown) {
     super(message);
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -69,7 +71,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
         ? data.error
         : `Request failed with status ${res.status}`;
-    throw new ApiError(errMessage, res.status);
+    const errDetails =
+      data && typeof data === 'object' && 'details' in data ? data.details : undefined;
+    throw new ApiError(errMessage, res.status, errDetails);
   }
 
   if (!contentType.includes('application/json') || data === null) {

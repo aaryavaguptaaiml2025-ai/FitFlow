@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   ArrowRight,
   RefreshCw,
+  MessageCircle,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -22,7 +23,7 @@ import {
   Cell,
 } from 'recharts';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDate } from '../../lib/format';
+import { buildWhatsAppReminderUrl, formatCurrency, formatDate } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -30,7 +31,7 @@ import { DashboardSkeleton, MotionCard, PageTransition } from '../../components/
 import type { DashboardOverview } from '../../types';
 
 export function OverviewPage() {
-  const { settings, refreshPendingCount } = useAuth();
+  const { gym, settings, refreshPendingCount } = useAuth();
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -239,26 +240,50 @@ export function OverviewPage() {
             </div>
           ) : (
             <ul className="divide-y divide-[#E5EBE3]">
-              {data.expiring_soon_list.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-2 py-3">
-                  <div className="min-w-0">
-                    {item.members ? (
-                      <Link
-                        to={`/members/${item.members.id}`}
-                        className="block truncate text-sm font-semibold text-[#17251D] hover:underline"
-                      >
-                        {item.members.full_name}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-[#68756B]">Member</span>
-                    )}
-                    <p className="truncate text-xs text-[#68756B]">{item.plan_name_snapshot}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-[#D97706] ring-1 ring-amber-200">
-                    {formatDate(item.end_date)}
-                  </span>
-                </li>
-              ))}
+              {data.expiring_soon_list.map((item) => {
+                const waUrl = item.members
+                  ? buildWhatsAppReminderUrl({
+                      phone: item.members.phone,
+                      memberName: item.members.full_name,
+                      gymName: gym?.name || 'our gym',
+                      endDate: item.end_date,
+                      status: 'expiring_soon',
+                    })
+                  : null;
+                return (
+                  <li key={item.id} className="flex items-center justify-between gap-2 py-3">
+                    <div className="min-w-0">
+                      {item.members ? (
+                        <Link
+                          to={`/members/${item.members.id}`}
+                          className="block truncate text-sm font-semibold text-[#17251D] hover:underline"
+                        >
+                          {item.members.full_name}
+                        </Link>
+                      ) : (
+                        <span className="text-sm text-[#68756B]">Member</span>
+                      )}
+                      <p className="truncate text-xs text-[#68756B]">{item.plan_name_snapshot}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-[#D97706] ring-1 ring-amber-200">
+                        {formatDate(item.end_date)}
+                      </span>
+                      {waUrl && (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Send WhatsApp reminder"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-[#15803D] transition hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </MotionCard>

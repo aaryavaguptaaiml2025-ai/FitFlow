@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, MapPin, Phone, CalendarCheck, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { useToast } from '../../context/ToastContext';
 import {
   calculatePreviewEndDate,
   formatCurrency,
@@ -29,6 +30,7 @@ interface PublicGymResponse {
 export function PublicRegisterPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const { notify } = useToast();
 
   const [data, setData] = useState<PublicGymResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,7 +95,12 @@ export function PublicRegisterPage() {
     setFormError('');
     setSubmitting(true);
     try {
-      const res = await apiRequest<{ submission_token: string }>(
+      const res = await apiRequest<{
+        submission_token: string;
+        message?: string;
+        is_renewal?: boolean;
+        existing_open_payment?: boolean;
+      }>(
         `/api/public/gyms/${encodeURIComponent(slug)}/register`,
         {
           method: 'POST',
@@ -106,6 +113,9 @@ export function PublicRegisterPage() {
           },
         }
       );
+      if (res.existing_open_payment || res.is_renewal) {
+        notify(res.message || 'Redirecting to your payment page.');
+      }
       navigate(`/pay/${res.submission_token}`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Registration failed.');

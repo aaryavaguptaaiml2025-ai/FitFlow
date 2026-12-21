@@ -7,6 +7,10 @@ frontend/node_modules/
 dist/
 backend/dist/
 frontend/dist/
+*.tsbuildinfo
+
+# Database backups
+backups/
 
 # Environment variables
 .env

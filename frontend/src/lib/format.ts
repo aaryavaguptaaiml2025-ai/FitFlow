@@ -93,3 +93,40 @@ export function buildUpiUri(upiId: string, payeeName: string, amount: number, no
   });
   return `upi://pay?${params.toString()}`;
 }
+
+export function formatWhatsAppPhone(phone: string): string | null {
+  let digits = phone.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  if (digits.length === 10) {
+    return `91${digits}`;
+  }
+  return digits.length >= 7 ? digits : null;
+}
+
+export function buildWhatsAppReminderUrl(params: {
+  phone: string;
+  memberName: string;
+  gymName: string;
+  endDate?: string | null;
+  status: 'expiring_soon' | 'expired' | string;
+}): string | null {
+  const waPhone = formatWhatsAppPhone(params.phone);
+  if (!waPhone) return null;
+
+  const formattedDate = params.endDate ? formatDate(params.endDate) : null;
+  const gymLabel = params.gymName.trim() || 'our gym';
+  const name = params.memberName.trim() || 'there';
+
+  const message =
+    params.status === 'expired'
+      ? formattedDate
+        ? `Hi ${name}, your membership at ${gymLabel} expired on ${formattedDate}. Please renew your plan to continue your workouts!`
+        : `Hi ${name}, your membership at ${gymLabel} has expired. Please renew your plan to continue your workouts!`
+      : formattedDate
+        ? `Hi ${name}, your membership at ${gymLabel} is expiring on ${formattedDate}. Please renew soon to avoid any break in your workouts!`
+        : `Hi ${name}, your membership at ${gymLabel} is expiring soon. Please renew soon to avoid any break in your workouts!`;
+
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+}

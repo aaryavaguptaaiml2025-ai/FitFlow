@@ -1,10 +1,20 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { publicWriteLimiter } from '../middleware/rateLimit.js';
+import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
 import { imageUpload, uploadPaymentProof } from '../services/storage.service.js';
 import { calculateMembershipEndDate, type PlanType } from '../utils/dates.js';
 import { AppError, mapPostgresError } from '../utils/errors.js';
-import { publicRegisterMemberSchema, submitPaymentProofSchema } from '../utils/validation.js';
+import {
+  findMatchingMember,
+  handlePublicMemberRenewal,
+  type MemberMatchCandidate,
+} from '../utils/memberRenewal.js';
+import {
+  escapeIlikePattern,
+  publicRegisterMemberSchema,
+  submitPaymentProofSchema,
+} from '../utils/validation.js';
 
 const router = Router();
 
@@ -81,18 +91,121 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
       throw new AppError('Gym registration page not found.', 404);
     }
 
-    // Look up plan inside THIS gym only
-    const { data: plan, error: planErr } = await supabaseAdmin
-      .from('membership_plans')
-      .select('id, name, plan_type, duration_months, duration_days, price, is_active')
-      .eq('id', input.plan_id)
-      .eq('gym_id', gym.id)
-      .eq('is_active', true)
-      .maybeSingle();
+    // Look up plan inside THIS gym only, plus gym settings for renewal status window
+    const [{ data: plan, error: planErr }, { data: settings }] = await Promise.all([
+      supabaseAdmin
+        .from('membership_plans')
+        .select('id, name, plan_type, duration_months, duration_days, price, is_active')
+        .eq('id', input.plan_id)
+        .eq('gym_id', gym.id)
+        .eq('is_active', true)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('gym_settings')
+        .select('expiring_soon_days')
+        .eq('gym_id', gym.id)
+        .maybeSingle(),
+    ]);
 
     if (planErr) throw mapPostgresError(planErr);
     if (!plan) {
       throw new AppError('Selected membership plan is unavailable.', 400);
+    }
+
+    // Match existing member inside THIS gym ONLY when both normalized phone AND name match.
+    // Phone alone is never a match (families share phone numbers).
+    const digitsOnly = input.phone.replace(/\D/g, '');
+    const phoneTail = digitsOnly.slice(-4);
+    const collapsedName = input.full_name.trim().replace(/\s+/g, ' ');
+
+    const [{ data: phoneCandidates, error: phoneErr }, { data: nameCandidates, error: nameErr }] =
+      await Promise.all([
+        phoneTail.length === 4
+          ? supabaseAdmin
+              .from('members')
+              .select('id, member_code, full_name, phone, is_active, current_status, created_at')
+              .eq('gym_id', gym.id)
+              .ilike('phone', `%${phoneTail}`)
+          : Promise.resolve({ data: [] as MemberMatchCandidate[], error: null }),
+        supabaseAdmin
+          .from('members')
+          .select('id, member_code, full_name, phone, is_active, current_status, created_at')
+          .eq('gym_id', gym.id)
+          .ilike('full_name', escapeIlikePattern(collapsedName)),
+      ]);
+
+    if (phoneErr) throw mapPostgresError(phoneErr);
+    if (nameErr) throw mapPostgresError(nameErr);
+
+    const candidateMap = new Map<string, MemberMatchCandidate>();
+    for (const row of [...(phoneCandidates ?? []), ...(nameCandidates ?? [])]) {
+      candidateMap.set(row.id, row);
+    }
+
+    const matchedMember = findMatchingMember(
+      Array.from(candidateMap.values()),
+      input.full_name,
+      input.phone
+    );
+
+    if (matchedMember) {
+      const renewalResult = await handlePublicMemberRenewal(createSupabaseRenewalRepo(), {
+        gymId: gym.id,
+        member: matchedMember,
+        plan: {
+          id: plan.id,
+          name: plan.name,
+          plan_type: plan.plan_type as PlanType,
+          duration_months: plan.duration_months,
+          duration_days: plan.duration_days,
+          price: Number(plan.price),
+        },
+        requestedStartDate: input.start_date,
+        expiringSoonDays: settings?.expiring_soon_days ?? 3,
+      });
+
+      if (renewalResult.existingOpenPayment) {
+        res.status(200).json({
+          message: 'You already have an open payment. Redirecting to your payment page.',
+          is_renewal: true,
+          existing_open_payment: true,
+          submission_token: renewalResult.submissionToken,
+          member: {
+            id: matchedMember.id,
+            member_code: matchedMember.member_code,
+            full_name: matchedMember.full_name,
+            phone: matchedMember.phone,
+            current_status: matchedMember.current_status,
+          },
+          membership: renewalResult.membership,
+          payment: renewalResult.payment,
+        });
+        return;
+      }
+
+      res.status(201).json({
+        message:
+          renewalResult.isEarlyRenewal && renewalResult.startDate !== input.start_date
+            ? `Welcome back! Your renewal starts on ${renewalResult.startDate} after your current plan ends. Please complete UPI payment.`
+            : 'Renewal created! Please complete payment using the gym UPI QR code.',
+        is_renewal: true,
+        existing_open_payment: false,
+        submission_token: renewalResult.submissionToken,
+        member: {
+          id: matchedMember.id,
+          member_code: matchedMember.member_code,
+          full_name: matchedMember.full_name,
+          phone: matchedMember.phone,
+          current_status: matchedMember.current_status,
+        },
+        membership: renewalResult.membership,
+        payment: {
+          id: renewalResult.payment.id,
+          amount: renewalResult.payment.amount,
+          status: renewalResult.payment.status,
+        },
+      });
+      return;
     }
 
     const endDate = calculateMembershipEndDate(
@@ -164,6 +277,8 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
 
     res.status(201).json({
       message: 'Registration successful! Please complete payment using the gym UPI QR code.',
+      is_renewal: false,
+      existing_open_payment: false,
       submission_token: payment.submission_token,
       member,
       membership,

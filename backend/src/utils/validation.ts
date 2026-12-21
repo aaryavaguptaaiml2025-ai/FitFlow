@@ -19,6 +19,22 @@ export function normalizePhone(phone: string): string {
   return phone.replace(/[\s\-()]/g, '').trim();
 }
 
+export function normalizeMemberName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function canonicalizePhoneForMatch(phone: string): string {
+  const stripped = normalizePhone(phone);
+  if (/^\+91(\d{10})$/.test(stripped)) return stripped.slice(3);
+  if (/^91(\d{10})$/.test(stripped)) return stripped.slice(2);
+  if (/^0(\d{10})$/.test(stripped)) return stripped.slice(1);
+  return stripped;
+}
+
+export function escapeIlikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export const validateAccessCodeSchema = z.object({
   access_code: z
     .string()
@@ -183,4 +199,11 @@ export const updateSettingsSchema = z.object({
 export const dateRangeQuerySchema = z.object({
   from: z.string().regex(isoDateRegex).optional(),
   to: z.string().regex(isoDateRegex).optional(),
+});
+
+export const csvImportSchema = z.object({
+  csv: z
+    .string({ required_error: 'CSV content is required' })
+    .min(1, 'CSV content is required')
+    .max(900_000, 'CSV file is too large (max ~900 KB)'),
 });
