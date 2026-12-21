@@ -4,7 +4,7 @@ import { Dumbbell, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export function LoginPage() {
-  const { signIn, user, configured } = useAuth();
+  const { signIn, user, configured, profileError } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,6 +14,8 @@ export function LoginPage() {
   if (user) {
     return <Navigate to="/dashboard" replace />;
   }
+
+  const displayError = error || profileError || '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,10 +55,10 @@ export function LoginPage() {
             </div>
           )}
 
-          {error && (
+          {displayError && (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span>{displayError}</span>
             </div>
           )}
 

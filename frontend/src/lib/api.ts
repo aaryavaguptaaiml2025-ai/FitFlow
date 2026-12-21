@@ -54,12 +54,28 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   });
 
   const contentType = res.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await res.json() : null;
+  let data: unknown = null;
+
+  if (contentType.includes('application/json')) {
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+  }
 
   if (!res.ok) {
+    const errMessage =
+      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+        ? data.error
+        : `Request failed with status ${res.status}`;
+    throw new ApiError(errMessage, res.status);
+  }
+
+  if (!contentType.includes('application/json') || data === null) {
     throw new ApiError(
-      data?.error || `Request failed with status ${res.status}`,
-      res.status
+      'Unexpected non-JSON response from API server. Please check VITE_API_URL configuration.',
+      res.status || 502
     );
   }
 

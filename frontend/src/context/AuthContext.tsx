@@ -11,6 +11,7 @@ interface AuthContextValue {
   settings: GymSettings | null;
   loading: boolean;
   configured: boolean;
+  profileError: string | null;
   pendingVerificationCount: number;
   refreshProfile: () => Promise<void>;
   refreshPendingCount: () => Promise<void>;
@@ -25,51 +26,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<OwnerProfile | null>(null);
   const [gym, setGym] = useState<Gym | null>(null);
   const [settings, setSettings] = useState<GymSettings | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  const clearOwnerState = useCallback(() => {
+    setUser(null);
+    setGym(null);
+    setSettings(null);
+    setPendingVerificationCount(0);
+  }, []);
+
   const refreshPendingCount = useCallback(async () => {
     try {
-      const data = await apiRequest<{ payments: unknown[] }>('/api/payments/pending-verification');
-      setPendingVerificationCount(data.payments?.length ?? 0);
+      const data = await apiRequest<{ payments?: unknown[] }>('/api/payments/pending-verification');
+      setPendingVerificationCount(Array.isArray(data?.payments) ? data.payments.length : 0);
     } catch {
       // Non-fatal badge update
     }
   }, []);
 
+  const loadOwnerProfile = useCallback(
+    async (throwOnError = false) => {
+      if (!supabase) {
+        clearOwnerState();
+        setLoading(false);
+        return;
+      }
+
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        clearOwnerState();
+        setProfileError(null);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setProfileError(null);
+        const me = await apiRequest<{
+          user?: OwnerProfile | null;
+          gym?: Gym | null;
+          settings?: GymSettings | null;
+        } | null>('/api/auth/me');
+
+        if (!me || !me.user || !me.gym) {
+          throw new Error('Owner profile response is incomplete or invalid.');
+        }
+
+        setUser(me.user);
+        setGym(me.gym);
+        setSettings(me.settings ?? null);
+        await refreshPendingCount();
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Failed to load owner profile.';
+        console.error('Failed to load owner profile:', err);
+        clearOwnerState();
+        setProfileError(message);
+        if (throwOnError) {
+          throw err instanceof Error ? err : new Error(message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [clearOwnerState, refreshPendingCount]
+  );
+
   const refreshProfile = useCallback(async () => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) {
-      setUser(null);
-      setGym(null);
-      setSettings(null);
-      setPendingVerificationCount(0);
-      setLoading(false);
-      return;
-    }
-    try {
-      const me = await apiRequest<{
-        user: OwnerProfile;
-        gym: Gym;
-        settings: GymSettings;
-      }>('/api/auth/me');
-      setUser(me.user);
-      setGym(me.gym);
-      setSettings(me.settings);
-      await refreshPendingCount();
-    } catch (err) {
-      console.error('Failed to load owner profile:', err);
-      setUser(null);
-      setGym(null);
-      setSettings(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [refreshPendingCount]);
+    await loadOwnerProfile(false);
+  }, [loadOwnerProfile]);
 
   useEffect(() => {
     if (!supabase) {
@@ -77,24 +104,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let initialized = false;
+
     supabase.auth.getSession().then(({ data }) => {
+      initialized = true;
       setSession(data.session);
       if (data.session) {
-        void refreshProfile();
+        void loadOwnerProfile(false);
       } else {
+        clearOwnerState();
+        setProfileError(null);
         setLoading(false);
       }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!initialized && event === 'INITIAL_SESSION') {
+        return;
+      }
       setSession(nextSession);
       if (nextSession) {
-        void refreshProfile();
+        void loadOwnerProfile(false);
       } else {
-        setUser(null);
-        setGym(null);
-        setSettings(null);
-        setPendingVerificationCount(0);
+        clearOwnerState();
+        setProfileError(null);
         setLoading(false);
       }
     });
@@ -102,27 +135,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       sub.subscription.unsubscribe();
     };
-  }, [refreshProfile]);
+  }, [clearOwnerState, loadOwnerProfile]);
 
   const signIn = async (email: string, password: string) => {
     if (!supabase) {
       throw new Error('Supabase environment variables are not configured.');
     }
+    setProfileError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       throw new Error(error.message);
     }
-    await refreshProfile();
+    await loadOwnerProfile(true);
   };
 
   const signOut = async () => {
     if (supabase) {
       await supabase.auth.signOut();
     }
-    setUser(null);
-    setGym(null);
-    setSettings(null);
-    setPendingVerificationCount(0);
+    clearOwnerState();
+    setProfileError(null);
   };
 
   return (
@@ -134,6 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         settings,
         loading,
         configured: isSupabaseConfigured,
+        profileError,
         pendingVerificationCount,
         refreshProfile,
         refreshPendingCount,
