@@ -1,120 +1,251 @@
-# GymFlow — Gym Management & Membership Automation System
+<div align="center">
 
-A lightweight, free & open-source Gym Management and Membership Automation System built for small and medium-sized gyms. Members register via your gym's QR code and pay directly to your existing UPI QR code with manual owner verification — **no payment gateways, no WhatsApp, no paid APIs**.
+# fitflow
+
+### *Run your gym. Not the paperwork.*
+
+**Smarter memberships. Simpler payments. Better management.**
+
+A lightweight, multi-tenant Gym Management & Membership Automation SaaS built for small and medium-sized gyms — featuring **QR-based member onboarding**, **direct UPI QR payments with manual UTR verification**, **automated expiry tracking**, and **invite-only Super Admin access-code onboarding**.
+
+**Zero payment gateways · Zero transaction fees · Zero WhatsApp/paid APIs**
+
+![React](https://img.shields.io/badge/React-18-17251D?style=flat-square&logo=react&logoColor=A6D957)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-17251D?style=flat-square&logo=typescript&logoColor=A6D957)
+![Express](https://img.shields.io/badge/Node.js%20%2B%20Express-Backend-17251D?style=flat-square&logo=node.js&logoColor=A6D957)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS%20%2B%20Auth-17251D?style=flat-square&logo=supabase&logoColor=A6D957)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-Light%20SaaS-17251D?style=flat-square&logo=tailwindcss&logoColor=A6D957)
+
+</div>
+
+---
+
+## Overview
+
+Most local gyms lose time and revenue tracking memberships in paper registers or messy spreadsheets, while existing gym software forces expensive monthly fees or payment-gateway commissions.
+
+**fitflow** solves this cleanly:
+- **Gym Owners** display a printable QR registration poster at reception and collect membership fees directly into their own bank account using their existing **UPI QR code**.
+- **Gym Members** scan, register from their phone, pay via any UPI app (GPay, PhonePe, Paytm, BHIM), and submit their **UTR / reference number** (with optional payment screenshot).
+- **Manual Bank Verification** ensures no membership is ever activated automatically without the gym owner confirming credit in their bank/UPI app.
+- **Platform Super Admin** controls gym onboarding via single-use **cryptographic invite codes** (`FIT-XXXX-XXXX-XXXX`) and activates/suspends gym tenants.
+
+---
+
+## Key Features
+
+### Platform Super Admin (`/super-admin`)
+- **Private Invite-Only Onboarding:** Public self-registration is locked; new gyms require a single-use access code generated via Node.js `crypto.randomInt`.
+- **Access Code Lifecycle:** Choose expiration (**24 hours**, **3 days**, or **7 days**), track real-time status (**Unused**, **Used**, **Expired**, **Revoked**), inspect who redeemed a code, and revoke unused codes anytime.
+- **Tenant & Payment Control:** View platform KPIs (**Total**, **Active**, **Pending**, **Suspended** gyms), approve & activate gyms, mark gyms as `pending_payment`, or suspend accounts (enforced server-side across API and public QR routes).
+
+### Gym Owner Dashboard (`/dashboard`)
+- **Live Overview & Analytics:** Real-time counts for total, active, expiring-soon (within 3 days), expired, and pending-payment members, plus a 6-month fee collection chart.
+- **Member Management:** Add members manually, search by name/phone/member ID, view full membership & payment histories, edit profiles, deactivate/reactivate, or delete.
+- **Flexible Plans & Safe Early Renewals:** Supports **Monthly**, **Quarterly**, **Half-Yearly**, **Yearly**, and **Custom (days)** plans. Renewing an active membership automatically starts from `existing.end_date + 1 day` so paid days are never shortened.
+- **Manual UPI Payment Verification Queue:** Inspect member name, fee amount, UTR reference, and private payment screenshot (via 15-minute signed URLs), then **Approve** or **Reject** with a reason.
+- **Automated Expiry Sweep:** Backend scheduled job + PostgreSQL status sync transitions memberships between `active`, `expiring_soon`, and `expired`.
+- **Reports & CSV Exports:** Date-filtered collection summaries and formula-injection-safe CSV downloads for payments and members.
+- **Settings & Printable QR Poster:** Upload your existing UPI QR image, configure UPI ID & payment instructions, and download/print your gym's `/join/:slug` QR poster.
+
+### Gym Member Experience (Mobile-First, Public)
+- **QR Registration (`/join/:slug`):** No login or invite code required for gym members. Validates inputs, generates an auto-incremented gym member ID (e.g., `GYM-0001`), and locks the plan price server-side.
+- **UPI Payment & Status Tracking (`/pay/:submission_token`):** Displays the gym's UPI QR, copyable UPI ID, mobile `upi://pay` deep link, UTR submission, optional screenshot upload, and resubmission if a payment is rejected.
+
+---
 
 ## Tech Stack
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide React, React Router, Recharts, `qrcode`
-- **Backend:** Node.js, Express, TypeScript, Zod, Helmet, CORS, `express-rate-limit`, Multer
-- **Database, Auth & Storage:** Supabase PostgreSQL (with Row Level Security & atomic PL/pgSQL RPCs), Supabase Auth, Supabase Storage
-- **Hosting (free tiers):** Vercel (frontend), Supabase (DB/Auth/Storage), Render / Railway / local (backend)
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, Lucide React, React Router v6, Recharts, `qrcode` |
+| **Backend** | Node.js, Express, TypeScript (`strict`), Zod, Helmet, CORS, `express-rate-limit`, Multer |
+| **Database & Auth** | Supabase PostgreSQL, Row Level Security (RLS), PL/pgSQL Atomic RPCs, Supabase Auth (JWT), Supabase Storage |
+| **Hosting (Free Tier)** | Vercel (Frontend + `/api` rewrite), Render (Backend), Supabase (DB / Auth / Storage) |
 
-## Folder Structure
+### Design System (`fitflow` Light Brand)
+- **Primary / Text:** `#17251D` (Deep Forest Green)
+- **Accent:** `#A6D957` (Lime)
+- **Canvas / Surface:** `#F4F7F2` / `#FFFFFF`
+- **Borders / Muted Text:** `#E5EBE3` / `#68756B`
+- **Typography:** `Plus Jakarta Sans` & `Inter`
 
-```
+---
+
+## Project Structure
+
+```text
 .
-├── backend/                  # Express + TypeScript API
+├── backend/
 │   ├── src/
-│   │   ├── config/           # env validation & Supabase admin client
-│   │   ├── middleware/       # JWT owner auth, rate limiting, error handler
-│   │   ├── routes/           # auth, dashboard, members, plans, payments, reports, settings, public
-│   │   ├── services/         # expiry status sweep & Supabase Storage uploads
-│   │   └── utils/            # date/expiry math, Zod schemas, CSV escaping, errors
-│   └── tests/                # Node test runner unit tests
-├── frontend/                 # React + Vite + Tailwind CSS dashboard & public pages
+│   │   ├── config/
+│   │   │   ├── env.ts                  # Zod environment validation & CORS origin normalization
+│   │   │   └── supabase.ts             # Server-side Supabase service_role client
+│   │   ├── middleware/
+│   │   │   ├── auth.ts                 # requireAuthenticated, requireOwner (checks active gym), requireSuperAdmin
+│   │   │   ├── errorHandler.ts         # Typed narrowing for AppError, Zod, Multer, JSON & CORS errors
+│   │   │   └── rateLimit.ts            # General API, auth, public write & access-code rate limiters
+│   │   ├── routes/
+│   │   │   ├── auth.routes.ts          # Private access code validation, atomic owner registration, /me
+│   │   │   ├── superAdmin.routes.ts    # Access codes & gym activation/suspension management
+│   │   │   ├── dashboard.routes.ts     # Real-time KPIs, expiring list & 6-month chart data
+│   │   │   ├── members.routes.ts       # Member CRUD, profile history & safe early renewals
+│   │   │   ├── plans.routes.ts         # Monthly / quarterly / half-yearly / yearly / custom plans
+│   │   │   ├── payments.routes.ts      # Payment logs, pending queue, atomic approve/reject
+│   │   │   ├── reports.routes.ts       # Date-filtered financial summary & CSV exports
+│   │   │   ├── settings.routes.ts      # Gym profile, UPI settings & QR image upload
+│   │   │   └── public.routes.ts        # Public /join/:slug registration & /pay/:token proof submission
+│   │   ├── scripts/
+│   │   │   └── create-super-admin.ts   # Trusted CLI script for initial Super Admin provisioning
+│   │   ├── services/
+│   │   │   ├── expiry.service.ts       # Scheduled background expiry status sync
+│   │   │   └── storage.service.ts      # Public QR & private payment screenshot storage + signed URLs
+│   │   ├── utils/
+│   │   │   ├── accessCodes.ts          # Cryptographic code generation & SHA-256 hashing
+│   │   │   ├── csv.ts                  # RFC 4180 CSV serializer with formula-injection protection
+│   │   │   ├── dates.ts                # Inclusive date math, leap-year clamping & renewal logic
+│   │   │   ├── errors.ts               # AppError & PostgreSQL error code mapping
+│   │   │   └── validation.ts           # Zod request schemas
+│   │   ├── app.ts
+│   │   └── server.ts                   # Binds 0.0.0.0:PORT for Render compatibility
+│   └── tests/                          # Node test runner unit tests (accessCodes, dates, validation)
+├── frontend/
+│   ├── public/favicon.svg
+│   ├── vercel.json                     # /api/* proxy rewrite to Render + SPA fallback
 │   └── src/
-│       ├── components/       # Layout sidebar & reusable UI components
-│       ├── context/          # Supabase Auth context
-│       ├── lib/              # API client, formatting, UPI URI & date helpers
-│       └── pages/            # auth, owner dashboard, and public QR/UPI flows
+│       ├── components/
+│       │   ├── brand/FitFlowLogo.tsx   # Typography-only lowercase fitflow wordmark
+│       │   ├── layout/                 # Responsive AppLayout & animated Sidebar
+│       │   └── ui/                     # StatCard, Modal, ConfirmDialog, Badge, Motion, Skeletons
+│       ├── context/                    # AuthContext & ToastContext
+│       ├── lib/                        # API client (duplicate /api guard), Supabase, formatters
+│       ├── pages/
+│       │   ├── public/                 # LandingPage, PublicRegisterPage, MemberPaymentPage
+│       │   ├── auth/                   # LoginPage, RegisterOwnerPage (private code gated)
+│       │   ├── owner/                  # Overview, Members, MemberProfile, Plans, Payments, PendingVerification, Reports, Settings
+│       │   └── admin/                  # SuperAdminPage (Access Codes + Gyms & Activation)
+│       └── styles/theme.ts
 └── supabase/
     ├── migrations/
-    │   └── 001_initial_schema.sql
+    │   ├── 001_initial_schema.sql      # Core 7 tables, RLS policies, storage buckets & atomic RPCs
+    │   ├── 002_grants.sql              # Explicit Postgres role grants for hardened Supabase defaults
+    │   └── 003_private_registration_codes_and_super_admin.sql  # access_codes, gym statuses & atomic redemption
     └── seed.sql
 ```
 
-## Quick Start (Local Development)
+---
 
-### 1. Set up Supabase (Free Tier)
+## Security & Database Architecture
 
-1. Create a new project at [supabase.com](https://supabase.com).
-2. Go to **SQL Editor** and run the full contents of [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql).
-   - This creates all 7 tables (`gyms`, `users`, `gym_settings`, `membership_plans`, `members`, `memberships`, `payments`), indexes, partial unique UTR constraint, strict RLS policies, storage buckets (`gym-qr-codes`, `payment-proofs`), and atomic RPC functions (`approve_payment_atomic`, `reject_payment_atomic`, `sync_membership_statuses`, `generate_member_code`).
-3. Go to **Project Settings → API** and copy:
-   - `Project URL`
-   - `anon public` key
-   - `service_role` secret key (keep strictly on the backend!)
+- **8 PostgreSQL Tables:** `gyms`, `users`, `gym_settings`, `membership_plans`, `members`, `memberships`, `payments`, and `access_codes`.
+- **Multi-Tenant Isolation:** Every owner endpoint validates the Supabase JWT, resolves `gym_id` server-side from `public.users`, and filters all queries by `gym_id`, backed by Supabase **Row Level Security (RLS)**.
+- **Hash-Only Access Codes:** Plaintext invite codes are shown **once** at generation and never persisted; only normalized **SHA-256 digests** are stored in `access_codes` (with `anon` and `authenticated` table privileges revoked).
+- **Atomic Concurrency Control:**
+  - `redeem_code_and_create_gym_atomic` locks the `access_codes` row (`FOR UPDATE`), preventing simultaneous registrations from redeeming the same code and rolling back cleanly if user/gym creation fails.
+  - `approve_payment_atomic` and `reject_payment_atomic` lock payment/membership rows (`FOR UPDATE`), preventing double approvals.
+- **Duplicate UTR Prevention:** Partial unique index on `(gym_id, lower(trim(utr_number)))` for `pending_verification` and `paid` records, while allowing resubmission after rejection.
+- **Server-Side Fee Enforcement:** Registration fees are always read from `membership_plans` on the backend — client-submitted prices are ignored.
+- **Private Payment Proofs:** Member screenshots are stored in the private `payment-proofs` bucket and viewed by the owning gym via 15-minute signed URLs.
+
+---
+
+## Local Development Setup
+
+### 1. Apply Supabase Migrations
+Create a free project at [supabase.com](https://supabase.com), open **SQL Editor**, and run these three migrations **in order**:
+1. [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql)
+2. [`supabase/migrations/002_grants.sql`](supabase/migrations/002_grants.sql)
+3. [`supabase/migrations/003_private_registration_codes_and_super_admin.sql`](supabase/migrations/003_private_registration_codes_and_super_admin.sql)
+
+From **Supabase Project Settings → API**, copy your **Project URL**, **Publishable / anon key**, and **Secret / service_role key**.
 
 ### 2. Configure Environment Variables
 
-Copy the example files and fill in your Supabase keys:
+**`backend/.env`** (copy from `backend/.env.example`):
+```env
+PORT=5000
+NODE_ENV=development
+FRONTEND_URL=http://localhost:5173
+EXPIRY_SWEEP_INTERVAL_MINUTES=60
 
-- `backend/.env` (from `backend/.env.example`):
-  ```env
-  PORT=5000
-  NODE_ENV=development
-  FRONTEND_URL=http://localhost:5173
-  EXPIRY_SWEEP_INTERVAL_MINUTES=60
-  SUPABASE_URL=https://your-project-ref.supabase.co
-  SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-  SUPABASE_ANON_KEY=your-anon-key
-  ```
-- `frontend/.env` (from `frontend/.env.example`):
-  ```env
-  VITE_API_URL=http://localhost:5000
-  VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-  VITE_SUPABASE_ANON_KEY=your-anon-key
-  ```
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-secret-key
+SUPABASE_ANON_KEY=your-supabase-publishable-key
+```
 
-### 3. Install Dependencies
+**`frontend/.env`** (copy from `frontend/.env.example`):
+```env
+# Origin only — do NOT append /api
+VITE_API_URL=http://localhost:5000
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-publishable-key
+```
 
+### 3. Install Dependencies & Run
 ```bash
 npm --prefix backend install
 npm --prefix frontend install
 ```
 
-### 4. Run Backend & Frontend
-
-In two terminals:
-
+Run backend and frontend in separate terminals:
 ```bash
-# Terminal 1 — API server (http://localhost:5000)
+# Terminal 1 — Express API (http://localhost:5000)
 npm run dev:backend
 
-# Terminal 2 — React app (http://localhost:5173)
+# Terminal 2 — Vite App (http://localhost:5173)
 npm run dev:frontend
 ```
 
-### 5. First-Time Gym Setup
+### 4. Provision Your First Super Admin
+Run once via a trusted server-side script (never hardcode admin credentials):
 
-1. Open `http://localhost:5173/register` and create your gym owner account.
-2. Sign in at `/login`.
-3. Go to **Membership Plans** and add your plans (Monthly, Quarterly, Half-Yearly, Yearly, or Custom duration).
-4. Go to **Settings & QR Codes**:
-   - Upload your existing **UPI QR image** and enter your **UPI ID**.
-   - Download or print your unique **Member Registration QR poster** (`/join/<your-gym-slug>`).
-5. Members scan the QR code, register, pay using your UPI QR, and enter their UTR number (with optional screenshot).
-6. Open **Pending Verification**, confirm the transaction in your bank/UPI app, and click **Approve** or **Reject**.
-
-## Security & Integrity Highlights
-
-- **Strict Gym Isolation:** Every owner endpoint verifies the Supabase JWT, resolves `gym_id` from `public.users`, scopes all queries to that `gym_id`, and is backed by Supabase RLS policies on all tables.
-- **Server-Side Fee Calculation:** Membership prices are always looked up from `membership_plans` on the server — never trusted from the registration form.
-- **No Auto-Approvals:** UTR submission always sets status to `pending_verification`. Only the authorized gym owner can approve or reject.
-- **Duplicate UTR & Double-Approval Prevention:** Partial unique index `(gym_id, lower(trim(utr_number)))` plus `SELECT ... FOR UPDATE` row locking inside `approve_payment_atomic`.
-- **Safe Early Renewals:** Renewing an active membership starts the new period on `existing.end_date + 1 day`, never shortening remaining days.
-- **Private Payment Proofs:** Payment screenshots are stored in a private bucket and viewed only via 15-minute signed URLs generated for the owning gym.
-- **Opaque Member Payment Links:** Members access `/pay/:submission_token` via a 48-char random token — no sequential IDs or cross-member reads.
-- **CSV Formula Injection Protection:** Exported CSVs neutralize leading `=`, `+`, `-`, `@` characters.
-
-## Running Tests & Production Builds
-
-```bash
-npm run test:backend
-npm run build
+**Windows Command Prompt (`cmd.exe`):**
+```cmd
+set "SUPER_ADMIN_EMAIL=admin@yourdomain.com"
+set "SUPER_ADMIN_PASSWORD=YourStrongPassword123!"
+set "SUPER_ADMIN_NAME=Platform Admin"
+npm --prefix backend run create-super-admin
+set SUPER_ADMIN_PASSWORD=
 ```
 
-## Free Deployment Guide
+**PowerShell:**
+```powershell
+$env:SUPER_ADMIN_EMAIL="admin@yourdomain.com"
+$env:SUPER_ADMIN_PASSWORD="YourStrongPassword123!"
+$env:SUPER_ADMIN_NAME="Platform Admin"
+npm --prefix backend run create-super-admin
+Remove-Item Env:SUPER_ADMIN_PASSWORD
+```
 
-- **Frontend (Vercel):** Import the repo, set Root Directory to `frontend`, add `VITE_API_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`, and deploy. (`frontend/vercel.json` handles SPA routing.)
-- **Backend (Render / Railway / Koyeb free tier):** Set Root Directory to `backend`, Build Command `npm install && npm run build`, Start Command `npm start`, set `FRONTEND_URL` to your Vercel domain, and add `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY`.
+### 5. Onboard Your First Gym
+1. Sign in at `/login` as Super Admin → open **Access Codes** → generate a single-use code (`24h`, `3d`, or `7d`).
+2. Share the code with a gym owner to register at `/register`.
+3. In **Gyms & Activation**, click **Approve & Activate** to unlock their dashboard and public `/join/:slug` QR page.
+
+---
+
+## Testing & Builds
+
+```bash
+# Backend strict TypeScript check, build & unit tests
+npm --prefix backend run typecheck
+npm --prefix backend run build
+npm --prefix backend test
+
+# Frontend TypeScript check & Vite production bundle
+npm --prefix frontend run build
+```
+
+---
+
+## Deployment (Free Tiers)
+
+- **Backend (Render):**
+  - Root Directory: `backend`
+  - Build Command: `npm install --include=dev && npm run build`
+  - Start Command: `npm start`
+  - Environment Variables: `NODE_ENV=production`, `FRONTEND_URL=https://your-app.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`
+- **Frontend (Vercel):**
+  - Root Directory: `frontend`
+  - Environment Variables: `VITE_API_URL=https://your-backend.onrender.com` *(origin only, no `/api`)*, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+  - [`frontend/vercel.json`](frontend/vercel.json) handles `/api/*` rewrites and SPA client routing.
