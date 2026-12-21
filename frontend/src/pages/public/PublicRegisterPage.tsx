@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Dumbbell, AlertCircle, MapPin, Phone, CalendarCheck } from 'lucide-react';
+import { AlertCircle, MapPin, Phone, CalendarCheck, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import {
   calculatePreviewEndDate,
@@ -9,6 +9,8 @@ import {
   formatPlanDuration,
   todayISO,
 } from '../../lib/format';
+import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
+import { PageTransition } from '../../components/ui/Motion';
 import { Spinner } from '../../components/ui/Spinner';
 import type { MembershipPlan } from '../../types';
 
@@ -53,7 +55,7 @@ export function PublicRegisterPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Loading registration form..." />
       </div>
     );
@@ -61,11 +63,15 @@ export function PublicRegisterPage() {
 
   if (loadError || !data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-        <div className="card max-w-md p-6 text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-          <h1 className="mt-3 text-lg font-bold text-slate-900">Registration Unavailable</h1>
-          <p className="mt-1 text-sm text-slate-500">{loadError || 'This gym registration link is invalid.'}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2] p-4">
+        <div className="card max-w-md p-7 text-center">
+          <AlertCircle className="mx-auto h-10 w-10 text-[#DC2626]" />
+          <h1 className="mt-3 font-display text-lg font-bold text-[#17251D]">
+            Registration Unavailable
+          </h1>
+          <p className="mt-1 text-sm text-[#68756B]">
+            {loadError || 'This gym registration link is invalid.'}
+          </p>
         </div>
       </div>
     );
@@ -109,17 +115,17 @@ export function PublicRegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8">
-      <div className="mx-auto max-w-md">
-        {/* Gym Header */}
+    <div className="min-h-screen bg-[#F4F7F2] px-4 py-8 sm:py-12">
+      <PageTransition className="mx-auto max-w-md">
         <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-green-600 text-white shadow-sm">
-            <Dumbbell className="h-6 w-6" />
+          <div className="inline-flex rounded-full border border-[#E5EBE3] bg-white px-3 py-1 text-xs font-semibold text-[#68756B]">
+            Member Onboarding
           </div>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">{data.gym.name}</h1>
-          <p className="mt-1 text-sm text-slate-500">New Member Registration</p>
+          <h1 className="mt-3 font-display text-2xl font-extrabold text-[#17251D]">
+            {data.gym.name}
+          </h1>
           {(data.gym.address || data.gym.phone) && (
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500">
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-[#68756B]">
               {data.gym.address && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5" /> {data.gym.address}
@@ -134,17 +140,18 @@ export function PublicRegisterPage() {
           )}
         </div>
 
-        <div className="card p-5 sm:p-6">
+        <div className="card p-5 sm:p-7">
           {data.plans.length === 0 ? (
             <div className="py-6 text-center">
-              <p className="text-sm text-slate-600">
-                No membership plans are currently open for online registration. Please contact the gym front desk.
+              <p className="text-sm text-[#68756B]">
+                No membership plans are currently open for online registration. Please contact the
+                gym front desk.
               </p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {formError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -194,13 +201,13 @@ export function PublicRegisterPage() {
                   {data.plans.map((plan) => (
                     <option key={plan.id} value={plan.id}>
                       {plan.name} ·{' '}
-                      {formatPlanDuration(plan.plan_type, plan.duration_months, plan.duration_days)} —{' '}
-                      {formatCurrency(plan.price, data.currency)}
+                      {formatPlanDuration(plan.plan_type, plan.duration_months, plan.duration_days)}{' '}
+                      — {formatCurrency(plan.price, data.currency)}
                     </option>
                   ))}
                 </select>
                 {selectedPlan?.description && (
-                  <p className="mt-1 text-xs text-slate-500">{selectedPlan.description}</p>
+                  <p className="mt-1.5 text-xs text-[#68756B]">{selectedPlan.description}</p>
                 )}
               </div>
 
@@ -218,39 +225,43 @@ export function PublicRegisterPage() {
                 />
               </div>
 
-              <div>
-                <label className="label-text" htmlFor="fee_display">
-                  Membership fee
-                </label>
-                <input
-                  id="fee_display"
-                  readOnly
-                  className="input-field bg-slate-50 font-semibold text-slate-900"
-                  value={selectedPlan ? formatCurrency(selectedPlan.price, data.currency) : '—'}
-                />
-              </div>
-
-              {previewExpiry && (
-                <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 text-xs text-green-800">
-                  <CalendarCheck className="h-4 w-4 shrink-0" />
-                  <span>
-                    Estimated membership validity: <strong>{formatDate(startDate)}</strong> to{' '}
-                    <strong>{formatDate(previewExpiry)}</strong>
+              <div className="rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] px-4 py-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#68756B]">
+                    Membership Fee
+                  </span>
+                  <span className="font-display text-xl font-extrabold text-[#17251D] tabular-nums">
+                    {selectedPlan ? formatCurrency(selectedPlan.price, data.currency) : '—'}
                   </span>
                 </div>
-              )}
+                {previewExpiry && (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-[#E5EBE3] pt-2 text-xs text-[#17251D]">
+                    <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-[#16A34A]" />
+                    <span>
+                      Valid <strong>{formatDate(startDate)}</strong> to{' '}
+                      <strong>{formatDate(previewExpiry)}</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
 
-              <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5 text-sm">
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
                 {submitting ? 'Registering...' : 'Continue to UPI Payment'}
+                <ArrowRight className="h-4 w-4 text-[#A6D957]" />
               </button>
 
-              <p className="text-center text-xs text-slate-400">
-                After registration, you will see the gym&apos;s UPI QR code to complete payment.
+              <p className="text-center text-xs text-[#68756B]">
+                Next step: Scan the gym&apos;s UPI QR code and enter your UTR reference.
               </p>
             </form>
           )}
         </div>
-      </div>
+
+        <div className="mt-6 flex flex-col items-center gap-1 text-center">
+          <span className="text-[11px] text-[#68756B]">Powered by</span>
+          <FitFlowLogo variant="wordmark" size="sm" />
+        </div>
+      </PageTransition>
     </div>
   );
 }

@@ -5,17 +5,20 @@ import {
   Copy,
   Download,
   Printer,
-  CheckCircle2,
   AlertCircle,
   ExternalLink,
   QrCode,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
+import { PageTransition } from '../../components/ui/Motion';
 import type { Gym, GymSettings } from '../../types';
 
 export function SettingsPage() {
   const { gym, settings, refreshProfile } = useAuth();
+  const { notify } = useToast();
   const [form, setForm] = useState({
     gym_name: '',
     phone: '',
@@ -28,7 +31,6 @@ export function SettingsPage() {
   });
   const [saving, setSaving] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [regQrDataUrl, setRegQrDataUrl] = useState<string>('');
 
@@ -54,7 +56,7 @@ export function SettingsPage() {
     QRCode.toDataURL(registrationUrl, {
       width: 480,
       margin: 2,
-      color: { dark: '#0f172a', light: '#ffffff' },
+      color: { dark: '#17251D', light: '#ffffff' },
     })
       .then(setRegQrDataUrl)
       .catch(console.error);
@@ -63,7 +65,6 @@ export function SettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMessage('');
     setError('');
     try {
       await apiRequest<{ gym: Gym; settings: GymSettings }>('/api/settings', {
@@ -74,7 +75,7 @@ export function SettingsPage() {
         },
       });
       await refreshProfile();
-      setMessage('Gym settings saved successfully.');
+      notify('Gym settings saved successfully.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save settings.');
     } finally {
@@ -86,7 +87,6 @@ export function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingQr(true);
-    setMessage('');
     setError('');
     try {
       const fd = new FormData();
@@ -96,7 +96,7 @@ export function SettingsPage() {
         formData: fd,
       });
       await refreshProfile();
-      setMessage('UPI QR code image uploaded successfully.');
+      notify('UPI QR code image uploaded successfully.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload QR image.');
     } finally {
@@ -114,34 +114,30 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <div className="no-print">
-        <h1 className="text-xl font-bold text-slate-900">Settings & QR Codes</h1>
-        <p className="text-sm text-slate-500">
-          Configure your UPI QR payment details and share your member registration QR code
+        <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
+          Settings & QR Codes
+        </h1>
+        <p className="mt-0.5 text-sm text-[#68756B]">
+          Configure your UPI QR payment details and share your member registration QR poster
         </p>
       </div>
 
-      {message && (
-        <div className="no-print flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{message}</span>
-        </div>
-      )}
-
       {error && (
-        <div className="no-print flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="no-print flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#DC2626]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left: Settings Form */}
         <form onSubmit={handleSave} className="no-print card space-y-5 p-6 lg:col-span-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Gym Profile</h2>
-            <p className="text-xs text-slate-500">Shown on your member registration and payment pages</p>
+            <h2 className="font-display text-base font-bold text-[#17251D]">Gym Profile</h2>
+            <p className="text-xs text-[#68756B]">
+              Shown on your member registration and payment pages
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -173,11 +169,13 @@ export function SettingsPage() {
             />
           </div>
 
-          <hr className="border-slate-200" />
+          <hr className="border-[#E5EBE3]" />
 
           <div>
-            <h2 className="text-base font-semibold text-slate-900">UPI Payment Configuration</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="font-display text-base font-bold text-[#17251D]">
+              UPI Payment Configuration
+            </h2>
+            <p className="text-xs text-[#68756B]">
               Members pay directly to your existing UPI account — zero gateway fees
             </p>
           </div>
@@ -205,7 +203,9 @@ export function SettingsPage() {
                   })
                 }
               />
-              <p className="mt-1 text-xs text-slate-400">Example ID: {form.member_id_prefix || 'GYM'}-0001</p>
+              <p className="mt-1 text-xs text-[#68756B]">
+                Example ID: {form.member_id_prefix || 'GYM'}-0001
+              </p>
             </div>
           </div>
 
@@ -251,17 +251,15 @@ export function SettingsPage() {
           </div>
         </form>
 
-        {/* Right: UPI QR Upload & Member Registration QR */}
         <div className="space-y-6">
-          {/* UPI QR Code Upload */}
           <div className="no-print card space-y-4 p-5">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Your UPI Payment QR</h2>
-              <p className="text-xs text-slate-500">Shown to members after registration</p>
+              <h2 className="font-display text-sm font-bold text-[#17251D]">Your UPI Payment QR</h2>
+              <p className="text-xs text-[#68756B]">Shown to members after registration</p>
             </div>
 
             {settings?.upi_qr_url ? (
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white p-2">
+              <div className="overflow-hidden rounded-xl border border-[#E5EBE3] bg-white p-2">
                 <img
                   src={settings.upi_qr_url}
                   alt="Gym UPI QR code"
@@ -269,15 +267,19 @@ export function SettingsPage() {
                 />
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 py-8 text-center">
-                <QrCode className="h-8 w-8 text-slate-400" />
-                <p className="mt-2 text-xs text-slate-500">No UPI QR uploaded yet</p>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CFD9CC] bg-[#F4F7F2] py-8 text-center">
+                <QrCode className="h-8 w-8 text-[#68756B]" />
+                <p className="mt-2 text-xs text-[#68756B]">No UPI QR uploaded yet</p>
               </div>
             )}
 
             <label className="btn-secondary w-full cursor-pointer">
               <Upload className="h-4 w-4" />
-              {uploadingQr ? 'Uploading...' : settings?.upi_qr_url ? 'Replace QR Image' : 'Upload UPI QR Image'}
+              {uploadingQr
+                ? 'Uploading...'
+                : settings?.upi_qr_url
+                  ? 'Replace QR Image'
+                  : 'Upload UPI QR Image'}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -286,36 +288,40 @@ export function SettingsPage() {
                 onChange={(e) => void handleQrUpload(e)}
               />
             </label>
-            <p className="text-center text-[11px] text-slate-400">PNG, JPG, or WebP · Max 5 MB</p>
+            <p className="text-center text-[11px] text-[#68756B]">PNG, JPG, or WebP · Max 5 MB</p>
           </div>
 
-          {/* Member Registration QR Poster */}
-          <div className="card space-y-4 p-5 text-center">
+          <div className="card space-y-4 p-6 text-center">
+            <div className="flex justify-center">
+              <FitFlowLogo variant="wordmark" size="sm" />
+            </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">{gym?.name}</h2>
-              <p className="text-xs font-medium text-green-700">Scan to Register for Membership</p>
+              <h2 className="font-display text-lg font-extrabold text-[#17251D]">{gym?.name}</h2>
+              <p className="text-xs font-semibold text-[#16A34A]">
+                Scan to Register for Membership
+              </p>
             </div>
 
             {regQrDataUrl && (
               <img
                 src={regQrDataUrl}
                 alt="Member registration QR code"
-                className="mx-auto h-48 w-48 rounded-lg border border-slate-200 bg-white p-2"
+                className="mx-auto h-48 w-48 rounded-2xl border border-[#E5EBE3] bg-white p-2.5"
               />
             )}
 
-            <div className="no-print space-y-2">
-              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs">
-                <span className="min-w-0 flex-1 truncate font-mono text-slate-600">
+            <div className="no-print space-y-2.5">
+              <div className="flex items-center gap-1.5 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] px-3 py-2 text-left text-xs">
+                <span className="min-w-0 flex-1 truncate font-mono text-[#17251D]">
                   {registrationUrl}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
                     void navigator.clipboard.writeText(registrationUrl);
-                    setMessage('Registration URL copied!');
+                    notify('Registration URL copied!');
                   }}
-                  className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                  className="shrink-0 rounded-lg p-1 text-[#68756B] hover:bg-white hover:text-[#17251D]"
                   title="Copy registration URL"
                 >
                   <Copy className="h-3.5 w-3.5" />
@@ -335,7 +341,7 @@ export function SettingsPage() {
                 href={registrationUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1 text-xs font-medium text-green-700 hover:underline"
+                className="inline-flex items-center justify-center gap-1 text-xs font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-4"
               >
                 Preview Registration Page <ExternalLink className="h-3 w-3" />
               </a>
@@ -343,6 +349,6 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PageTransition>
   );
 }

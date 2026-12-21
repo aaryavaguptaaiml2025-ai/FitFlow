@@ -10,14 +10,16 @@ import {
   todayISO,
 } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
-import { Spinner } from '../../components/ui/Spinner';
+import { PageTransition, TableSkeleton } from '../../components/ui/Motion';
 import type { MemberRecord, MembershipPlan, PaymentMethod } from '../../types';
 
 export function MembersPage() {
   const { settings } = useAuth();
+  const { notify } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
@@ -109,6 +111,7 @@ export function MembersPage() {
         },
       });
       setAddOpen(false);
+      notify('Member added successfully.');
       setForm({
         full_name: '',
         phone: '',
@@ -130,33 +133,34 @@ export function MembersPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <PageTransition className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Members</h1>
-          <p className="text-sm text-slate-500">Manage gym members, search profiles, and track expiries</p>
+          <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Members</h1>
+          <p className="mt-0.5 text-sm text-[#68756B]">
+            Search member profiles, inspect history, and track upcoming expiries
+          </p>
         </div>
         <button type="button" onClick={() => setAddOpen(true)} className="btn-primary">
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 text-[#A6D957]" />
           Add Member
         </button>
       </div>
 
-      {/* Filters */}
       <div className="card p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 lg:max-w-sm">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68756B]" />
             <input
               type="text"
-              className="input-field pl-9"
+              className="input-field pl-10"
               placeholder="Search name, phone, or member ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { value: 'all', label: 'All' },
               { value: 'active', label: 'Active' },
@@ -175,10 +179,10 @@ export function MembersPage() {
                   else next.set('status', tab.value);
                   setSearchParams(next);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                   statusFilter === tab.value
-                    ? 'bg-green-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-[#17251D] text-white'
+                    : 'bg-[#F4F7F2] text-[#68756B] hover:text-[#17251D]'
                 }`}
               >
                 {tab.label}
@@ -189,14 +193,14 @@ export function MembersPage() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-[#DC2626]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <Spinner label="Loading members..." />
+        <TableSkeleton rows={6} />
       ) : members.length === 0 ? (
         <EmptyState
           icon={Users}
@@ -208,87 +212,130 @@ export function MembersPage() {
           }
           action={
             <button type="button" onClick={() => setAddOpen(true)} className="btn-primary">
-              <Plus className="h-4 w-4" /> Add Member
+              <Plus className="h-4 w-4 text-[#A6D957]" /> Add Member
             </button>
           }
         />
       ) : (
-        <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-medium uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Member ID</th>
-                  <th className="px-4 py-3">Name & Phone</th>
-                  <th className="px-4 py-3">Current Plan</th>
-                  <th className="px-4 py-3">Expiry Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {members.map((m) => {
-                  const expiring = m.current_status === 'expiring_soon';
-                  return (
-                    <tr
-                      key={m.id}
-                      className={`transition hover:bg-slate-50 ${expiring ? 'bg-amber-50/40' : ''}`}
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-slate-700">
-                        {m.member_code}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link
-                          to={`/members/${m.id}`}
-                          className="font-medium text-slate-900 hover:text-green-700"
-                        >
-                          {m.full_name}
-                        </Link>
-                        <p className="text-xs text-slate-500">{m.phone}</p>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {m.current_membership ? (
-                          <>
-                            <span className="font-medium">{m.current_membership.plan_name_snapshot}</span>
-                            <p className="text-xs text-slate-500">
-                              {formatCurrency(m.current_membership.fee_snapshot, currency)}
-                            </p>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {m.current_membership ? (
-                          <span className={expiring ? 'font-semibold text-amber-800' : 'text-slate-700'}>
-                            {formatDate(m.current_membership.end_date)}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={m.current_status} />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          to={`/members/${m.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <>
+          {/* Mobile card list */}
+          <div className="grid gap-3 md:hidden">
+            {members.map((m) => {
+              const expiring = m.current_status === 'expiring_soon';
+              return (
+                <Link
+                  key={m.id}
+                  to={`/members/${m.id}`}
+                  className={`card block p-4 transition hover:border-[#CFD9CC] ${
+                    expiring ? 'border-amber-200 bg-amber-50/30' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-[#17251D]">{m.full_name}</p>
+                      <p className="mt-0.5 font-mono text-xs text-[#68756B]">
+                        {m.member_code} · {m.phone}
+                      </p>
+                    </div>
+                    <StatusBadge status={m.current_status} />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-[#E5EBE3] pt-2.5 text-xs">
+                    <span className="font-medium text-[#68756B]">
+                      {m.current_membership?.plan_name_snapshot || 'No plan'}
+                    </span>
+                    <span className={expiring ? 'font-bold text-[#D97706]' : 'text-[#17251D]'}>
+                      {m.current_membership
+                        ? `Exp ${formatDate(m.current_membership.end_date)}`
+                        : '—'}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-        </div>
+
+          {/* Desktop table */}
+          <div className="card hidden overflow-hidden md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[#F4F7F2] text-[11px] font-bold uppercase tracking-wider text-[#68756B]">
+                  <tr>
+                    <th className="px-5 py-3.5">Member ID</th>
+                    <th className="px-5 py-3.5">Name & Phone</th>
+                    <th className="px-5 py-3.5">Current Plan</th>
+                    <th className="px-5 py-3.5">Expiry Date</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5EBE3]">
+                  {members.map((m) => {
+                    const expiring = m.current_status === 'expiring_soon';
+                    return (
+                      <tr
+                        key={m.id}
+                        className={`transition hover:bg-[#F4F7F2]/60 ${
+                          expiring ? 'bg-amber-50/35' : ''
+                        }`}
+                      >
+                        <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#68756B]">
+                          {m.member_code}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <Link
+                            to={`/members/${m.id}`}
+                            className="font-semibold text-[#17251D] hover:underline"
+                          >
+                            {m.full_name}
+                          </Link>
+                          <p className="text-xs text-[#68756B]">{m.phone}</p>
+                        </td>
+                        <td className="px-5 py-3.5 text-[#17251D]">
+                          {m.current_membership ? (
+                            <>
+                              <span className="font-medium">
+                                {m.current_membership.plan_name_snapshot}
+                              </span>
+                              <p className="text-xs text-[#68756B] tabular-nums">
+                                {formatCurrency(m.current_membership.fee_snapshot, currency)}
+                              </p>
+                            </>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {m.current_membership ? (
+                            <span
+                              className={
+                                expiring ? 'font-bold text-[#D97706]' : 'text-[#17251D]'
+                              }
+                            >
+                              {formatDate(m.current_membership.end_date)}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <StatusBadge status={m.current_status} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <Link to={`/members/${m.id}`} className="btn-secondary px-3 py-1.5 text-xs">
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
-      {/* Add Member Modal */}
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -298,7 +345,7 @@ export function MembersPage() {
       >
         {plans.length === 0 ? (
           <div className="space-y-3 py-4 text-center">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#68756B]">
               You need at least one active membership plan before adding members.
             </p>
             <Link to="/plans" className="btn-primary">
@@ -308,7 +355,7 @@ export function MembersPage() {
         ) : (
           <form onSubmit={handleAddMember} className="space-y-4">
             {formError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
                 {formError}
               </div>
             )}
@@ -376,7 +423,7 @@ export function MembersPage() {
               </div>
               <div>
                 <label className="label-text">Calculated expiry date</label>
-                <input readOnly className="input-field bg-slate-50" value={formatDate(previewEndDate)} />
+                <input readOnly className="input-field bg-[#F4F7F2]" value={formatDate(previewEndDate)} />
               </div>
             </div>
 
@@ -432,9 +479,9 @@ export function MembersPage() {
             </div>
 
             {selectedPlan && (
-              <div className="flex items-center justify-between rounded-lg bg-green-50 px-4 py-2.5 text-sm">
-                <span className="text-green-800">Membership fee</span>
-                <span className="font-bold text-green-900">
+              <div className="flex items-center justify-between rounded-xl bg-[#F4F7F2] px-4 py-3 text-sm">
+                <span className="font-medium text-[#68756B]">Membership fee</span>
+                <span className="font-display text-base font-bold text-[#17251D] tabular-nums">
                   {formatCurrency(selectedPlan.price, currency)}
                 </span>
               </div>
@@ -451,6 +498,6 @@ export function MembersPage() {
           </form>
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

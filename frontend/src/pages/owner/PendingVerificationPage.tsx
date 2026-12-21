@@ -11,20 +11,21 @@ import {
 import { apiRequest } from '../../lib/api';
 import { formatCurrency, formatDateTime } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Spinner } from '../../components/ui/Spinner';
+import { PageTransition, TableSkeleton } from '../../components/ui/Motion';
 import type { PaymentRecord } from '../../types';
 
 export function PendingVerificationPage() {
   const { settings, refreshPendingCount } = useAuth();
+  const { notify } = useToast();
   const currency = settings?.currency || 'INR';
 
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
 
   const [previewImg, setPreviewImg] = useState<string | null>(null);
@@ -36,7 +37,9 @@ export function PendingVerificationPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest<{ payments: PaymentRecord[] }>('/api/payments/pending-verification');
+      const res = await apiRequest<{ payments: PaymentRecord[] }>(
+        '/api/payments/pending-verification'
+      );
       setPayments(res.payments);
       await refreshPendingCount();
     } catch (err) {
@@ -50,11 +53,6 @@ export function PendingVerificationPage() {
     void load();
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 4000);
-  };
-
   const handleApprove = async () => {
     if (!approving) return;
     setBusy(true);
@@ -64,10 +62,10 @@ export function PendingVerificationPage() {
         body: {},
       });
       setApproving(null);
-      showToast('Payment approved! Membership has been activated / renewed.');
+      notify('Payment approved! Membership has been activated / renewed.');
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to approve payment.');
+      notify(err instanceof Error ? err.message : 'Failed to approve payment.', 'error');
     } finally {
       setBusy(false);
     }
@@ -84,21 +82,23 @@ export function PendingVerificationPage() {
       });
       setRejecting(null);
       setRejectReason('');
-      showToast('Payment rejected. Member can resubmit corrected UTR details.');
+      notify('Payment rejected. Member can resubmit corrected UTR details.');
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to reject payment.');
+      notify(err instanceof Error ? err.message : 'Failed to reject payment.', 'error');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-5">
+    <PageTransition className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Pending Verification</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
+            Pending Verification
+          </h1>
+          <p className="mt-0.5 text-sm text-[#68756B]">
             Verify each UTR reference in your bank or UPI app before approving
           </p>
         </div>
@@ -107,28 +107,23 @@ export function PendingVerificationPage() {
         </button>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+      <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
         <p>
-          <strong>Important:</strong> Never rely only on a screenshot or UTR text. Always confirm the
-          exact amount credited in your bank account or UPI app (GPay / PhonePe / Paytm) before clicking Approve.
+          <strong>Verification Rule:</strong> Never rely only on a screenshot or UTR text. Always
+          confirm the exact amount credited in your bank account or UPI app (GPay / PhonePe / Paytm)
+          before clicking Approve.
         </p>
       </div>
 
-      {toast && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          {toast}
-        </div>
-      )}
-
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#DC2626]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <Spinner label="Loading verification queue..." />
+        <TableSkeleton rows={4} />
       ) : payments.length === 0 ? (
         <EmptyState
           icon={ShieldCheck}
@@ -138,46 +133,50 @@ export function PendingVerificationPage() {
       ) : (
         <div className="grid gap-4">
           {payments.map((p) => (
-            <div key={p.id} className="card p-5">
+            <div key={p.id} className="card p-5 transition hover:border-[#CFD9CC]">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     {p.members ? (
                       <Link
                         to={`/members/${p.members.id}`}
-                        className="text-base font-semibold text-slate-900 hover:text-green-700"
+                        className="font-display text-base font-bold text-[#17251D] hover:underline"
                       >
                         {p.members.full_name}
                       </Link>
                     ) : (
-                      <span className="text-base font-semibold text-slate-900">Unknown Member</span>
+                      <span className="font-display text-base font-bold text-[#17251D]">
+                        Unknown Member
+                      </span>
                     )}
-                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">
+                    <span className="rounded-lg border border-[#E5EBE3] bg-[#F4F7F2] px-2 py-0.5 font-mono text-xs font-semibold text-[#17251D]">
                       {p.members?.member_code}
                     </span>
-                    <span className="text-xs text-slate-500">{p.members?.phone}</span>
+                    <span className="text-xs text-[#68756B]">{p.members?.phone}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <div>
-                      <span className="text-xs text-slate-500">Amount: </span>
-                      <span className="font-bold text-slate-900">
+                      <span className="text-xs text-[#68756B]">Amount: </span>
+                      <span className="font-display font-bold text-[#17251D] tabular-nums">
                         {formatCurrency(p.amount, currency)}
                       </span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500">Plan: </span>
-                      <span className="font-medium text-slate-800">{p.membership_plans?.name || '—'}</span>
+                      <span className="text-xs text-[#68756B]">Plan: </span>
+                      <span className="font-semibold text-[#17251D]">
+                        {p.membership_plans?.name || '—'}
+                      </span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500">UTR / Ref: </span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-900">
+                      <span className="text-xs text-[#68756B]">UTR / Ref: </span>
+                      <span className="rounded-lg bg-[#F4F7F2] px-2 py-0.5 font-mono text-xs font-bold text-[#17251D]">
                         {p.utr_number || '—'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-xs text-slate-500">Submitted: </span>
-                      <span className="text-xs text-slate-700">{formatDateTime(p.submitted_at)}</span>
+                      <span className="text-xs text-[#68756B]">Submitted: </span>
+                      <span className="text-xs text-[#17251D]">{formatDateTime(p.submitted_at)}</span>
                     </div>
                   </div>
                 </div>
@@ -192,7 +191,7 @@ export function PendingVerificationPage() {
                       <ImageIcon className="h-4 w-4" /> View Screenshot
                     </button>
                   ) : (
-                    <span className="px-2 text-xs text-slate-400">No screenshot</span>
+                    <span className="px-2 text-xs text-[#68756B]">No screenshot</span>
                   )}
 
                   <button
@@ -201,12 +200,12 @@ export function PendingVerificationPage() {
                       setRejecting(p);
                       setRejectReason('');
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50"
                   >
                     <X className="h-4 w-4" /> Reject
                   </button>
 
-                  <button type="button" onClick={() => setApproving(p)} className="btn-primary">
+                  <button type="button" onClick={() => setApproving(p)} className="btn-accent">
                     <Check className="h-4 w-4" /> Approve
                   </button>
                 </div>
@@ -216,7 +215,6 @@ export function PendingVerificationPage() {
         </div>
       )}
 
-      {/* Approve Confirm */}
       <ConfirmDialog
         open={Boolean(approving)}
         onClose={() => setApproving(null)}
@@ -233,7 +231,6 @@ export function PendingVerificationPage() {
         loading={busy}
       />
 
-      {/* Reject Modal */}
       <Modal
         open={Boolean(rejecting)}
         onClose={() => setRejecting(null)}
@@ -264,7 +261,6 @@ export function PendingVerificationPage() {
         </form>
       </Modal>
 
-      {/* Screenshot Preview */}
       <Modal
         open={Boolean(previewImg)}
         onClose={() => setPreviewImg(null)}
@@ -272,9 +268,13 @@ export function PendingVerificationPage() {
         maxWidthClass="max-w-xl"
       >
         {previewImg && (
-          <img src={previewImg} alt="Payment proof" className="mx-auto max-h-[70vh] rounded-lg object-contain" />
+          <img
+            src={previewImg}
+            alt="Payment proof"
+            className="mx-auto max-h-[70vh] rounded-xl object-contain"
+          />
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

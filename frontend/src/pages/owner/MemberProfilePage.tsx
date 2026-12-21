@@ -21,16 +21,24 @@ import {
   todayISO,
 } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { Spinner } from '../../components/ui/Spinner';
-import type { MemberRecord, MembershipPlan, MembershipRecord, PaymentMethod, PaymentRecord } from '../../types';
+import { PageTransition, TableSkeleton } from '../../components/ui/Motion';
+import type {
+  MemberRecord,
+  MembershipPlan,
+  MembershipRecord,
+  PaymentMethod,
+  PaymentRecord,
+} from '../../types';
 
 export function MemberProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { settings } = useAuth();
+  const { notify } = useToast();
   const currency = settings?.currency || 'INR';
 
   const [member, setMember] = useState<MemberRecord | null>(null);
@@ -39,7 +47,6 @@ export function MemberProfilePage() {
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
 
   const [editOpen, setEditOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
@@ -95,11 +102,6 @@ export function MemberProfilePage() {
     void load();
   }, [id]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 4000);
-  };
-
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
@@ -110,10 +112,10 @@ export function MemberProfilePage() {
         body: { ...editForm, email: editForm.email || null, notes: editForm.notes || null },
       });
       setEditOpen(false);
-      showToast('Member information updated.');
+      notify('Member information updated.');
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update member.');
+      notify(err instanceof Error ? err.message : 'Failed to update member.', 'error');
     } finally {
       setBusy(false);
     }
@@ -127,10 +129,10 @@ export function MemberProfilePage() {
         method: 'PATCH',
         body: { is_active: !member.is_active },
       });
-      showToast(member.is_active ? 'Member deactivated / suspended.' : 'Member reactivated.');
+      notify(member.is_active ? 'Member deactivated / suspended.' : 'Member reactivated.');
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update status.');
+      notify(err instanceof Error ? err.message : 'Failed to update status.', 'error');
     } finally {
       setBusy(false);
     }
@@ -150,10 +152,10 @@ export function MemberProfilePage() {
         },
       });
       setRenewOpen(false);
-      showToast(res.message);
+      notify(res.message);
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Renewal failed.');
+      notify(err instanceof Error ? err.message : 'Renewal failed.', 'error');
     } finally {
       setBusy(false);
     }
@@ -164,18 +166,19 @@ export function MemberProfilePage() {
     setBusy(true);
     try {
       await apiRequest(`/api/members/${id}`, { method: 'DELETE' });
+      notify('Member deleted permanently.');
       navigate('/members');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete member.');
+      notify(err instanceof Error ? err.message : 'Failed to delete member.', 'error');
       setBusy(false);
     }
   };
 
-  if (loading) return <Spinner label="Loading member profile..." />;
+  if (loading) return <TableSkeleton rows={5} />;
   if (error || !member) {
     return (
       <div className="card p-6 text-center">
-        <p className="text-sm text-red-600">{error || 'Member not found.'}</p>
+        <p className="text-sm text-[#DC2626]">{error || 'Member not found.'}</p>
         <Link to="/members" className="btn-secondary mt-4">
           Back to Members
         </Link>
@@ -184,30 +187,38 @@ export function MemberProfilePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/members" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+        <Link
+          to="/members"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#68756B] hover:text-[#17251D]"
+        >
           <ArrowLeft className="h-4 w-4" />
           Back to Members
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => setRenewOpen(true)} className="btn-primary">
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4 text-[#A6D957]" />
             Renew / Change Plan
           </button>
           <button type="button" onClick={() => setEditOpen(true)} className="btn-secondary">
             <Edit3 className="h-4 w-4" />
             Edit
           </button>
-          <button type="button" onClick={() => void handleToggleActive()} disabled={busy} className="btn-secondary">
+          <button
+            type="button"
+            onClick={() => void handleToggleActive()}
+            disabled={busy}
+            className="btn-secondary"
+          >
             {member.is_active ? <Ban className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
             {member.is_active ? 'Deactivate' : 'Reactivate'}
           </button>
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50"
           >
             <Trash2 className="h-4 w-4" />
             Delete
@@ -215,57 +226,51 @@ export function MemberProfilePage() {
         </div>
       </div>
 
-      {toast && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          {toast}
-        </div>
-      )}
-
-      {/* Member Info Card */}
-      <div className="card p-5 sm:p-6">
+      <div className="card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900">{member.full_name}</h1>
+              <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
+                {member.full_name}
+              </h1>
               <StatusBadge status={member.current_status} />
             </div>
-            <p className="mt-1 font-mono text-xs text-slate-500">ID: {member.member_code}</p>
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-600">
+            <p className="mt-1 font-mono text-xs text-[#68756B]">ID: {member.member_code}</p>
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-[#17251D]">
               <span className="inline-flex items-center gap-1.5">
-                <Phone className="h-4 w-4 text-slate-400" />
+                <Phone className="h-4 w-4 text-[#68756B]" />
                 {member.phone}
               </span>
               {member.email && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Mail className="h-4 w-4 text-slate-400" />
+                  <Mail className="h-4 w-4 text-[#68756B]" />
                   {member.email}
                 </span>
               )}
             </div>
             {member.notes && (
-              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <p className="mt-3 rounded-xl bg-[#F4F7F2] px-3.5 py-2.5 text-xs text-[#68756B]">
                 {member.notes}
               </p>
             )}
           </div>
-          <div className="text-right text-xs text-slate-500">
+          <div className="rounded-xl bg-[#F4F7F2] px-4 py-2.5 text-right text-xs text-[#68756B]">
             <p>Joined on</p>
-            <p className="mt-0.5 text-sm font-medium text-slate-900">{formatDate(member.created_at)}</p>
+            <p className="mt-0.5 text-sm font-bold text-[#17251D]">{formatDate(member.created_at)}</p>
           </div>
         </div>
       </div>
 
-      {/* Membership History */}
       <div className="card overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">Membership History</h2>
+        <div className="border-b border-[#E5EBE3] px-5 py-4">
+          <h2 className="font-display text-sm font-bold text-[#17251D]">Membership History</h2>
         </div>
         {memberships.length === 0 ? (
-          <p className="px-5 py-6 text-center text-sm text-slate-500">No memberships recorded.</p>
+          <p className="px-5 py-8 text-center text-sm text-[#68756B]">No memberships recorded.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-medium uppercase text-slate-500">
+              <thead className="bg-[#F4F7F2] text-[11px] font-bold uppercase tracking-wider text-[#68756B]">
                 <tr>
                   <th className="px-5 py-3">Plan</th>
                   <th className="px-5 py-3">Fee</th>
@@ -275,17 +280,23 @@ export function MemberProfilePage() {
                   <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E5EBE3]">
                 {memberships.map((ms) => (
-                  <tr key={ms.id}>
-                    <td className="px-5 py-3 font-medium text-slate-900">{ms.plan_name_snapshot}</td>
-                    <td className="px-5 py-3">{formatCurrency(ms.fee_snapshot, currency)}</td>
-                    <td className="px-5 py-3 text-slate-600">{formatDate(ms.start_date)}</td>
-                    <td className="px-5 py-3 font-medium text-slate-900">{formatDate(ms.end_date)}</td>
-                    <td className="px-5 py-3 text-xs text-slate-500">
+                  <tr key={ms.id} className="hover:bg-[#F4F7F2]/50">
+                    <td className="px-5 py-3.5 font-semibold text-[#17251D]">
+                      {ms.plan_name_snapshot}
+                    </td>
+                    <td className="px-5 py-3.5 tabular-nums">
+                      {formatCurrency(ms.fee_snapshot, currency)}
+                    </td>
+                    <td className="px-5 py-3.5 text-[#68756B]">{formatDate(ms.start_date)}</td>
+                    <td className="px-5 py-3.5 font-semibold text-[#17251D]">
+                      {formatDate(ms.end_date)}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-[#68756B]">
                       {ms.is_renewal ? 'Renewal' : 'Initial'}
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3.5">
                       <StatusBadge status={ms.status} />
                     </td>
                   </tr>
@@ -296,17 +307,16 @@ export function MemberProfilePage() {
         )}
       </div>
 
-      {/* Payment History */}
       <div className="card overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">Payment History</h2>
+        <div className="border-b border-[#E5EBE3] px-5 py-4">
+          <h2 className="font-display text-sm font-bold text-[#17251D]">Payment History</h2>
         </div>
         {payments.length === 0 ? (
-          <p className="px-5 py-6 text-center text-sm text-slate-500">No payments recorded.</p>
+          <p className="px-5 py-8 text-center text-sm text-[#68756B]">No payments recorded.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-medium uppercase text-slate-500">
+              <thead className="bg-[#F4F7F2] text-[11px] font-bold uppercase tracking-wider text-[#68756B]">
                 <tr>
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Plan</th>
@@ -317,29 +327,37 @@ export function MemberProfilePage() {
                   <th className="px-5 py-3">Proof / Link</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E5EBE3]">
                 {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td className="px-5 py-3 text-slate-600">{formatDateTime(p.created_at)}</td>
-                    <td className="px-5 py-3">{p.membership_plans?.name || '—'}</td>
-                    <td className="px-5 py-3 font-medium">{formatCurrency(p.amount, currency)}</td>
-                    <td className="px-5 py-3 uppercase text-xs text-slate-500">{p.payment_method.replace('_', ' ')}</td>
-                    <td className="px-5 py-3">
+                  <tr key={p.id} className="hover:bg-[#F4F7F2]/50">
+                    <td className="px-5 py-3.5 text-xs text-[#68756B]">
+                      {formatDateTime(p.created_at)}
+                    </td>
+                    <td className="px-5 py-3.5">{p.membership_plans?.name || '—'}</td>
+                    <td className="px-5 py-3.5 font-semibold tabular-nums">
+                      {formatCurrency(p.amount, currency)}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs uppercase text-[#68756B]">
+                      {p.payment_method.replace('_', ' ')}
+                    </td>
+                    <td className="px-5 py-3.5">
                       <span className="font-mono text-xs">{p.utr_number || '—'}</span>
                       {p.rejection_reason && (
-                        <p className="mt-0.5 text-xs text-red-600">Reason: {p.rejection_reason}</p>
+                        <p className="mt-0.5 text-xs text-[#DC2626]">
+                          Reason: {p.rejection_reason}
+                        </p>
                       )}
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3.5">
                       <StatusBadge status={p.status} />
                     </td>
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-2.5">
                         {p.screenshot_url && (
                           <button
                             type="button"
                             onClick={() => setPreviewImg(p.screenshot_url!)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-green-700 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-4"
                           >
                             <ExternalLink className="h-3.5 w-3.5" /> Proof
                           </button>
@@ -350,9 +368,9 @@ export function MemberProfilePage() {
                             onClick={() => {
                               const link = `${window.location.origin}/pay/${p.submission_token}`;
                               void navigator.clipboard.writeText(link);
-                              showToast('Member payment link copied to clipboard.');
+                              notify('Member payment link copied.');
                             }}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#68756B] hover:text-[#17251D]"
                           >
                             <Copy className="h-3.5 w-3.5" /> Pay link
                           </button>
@@ -367,7 +385,6 @@ export function MemberProfilePage() {
         )}
       </div>
 
-      {/* Edit Modal */}
       <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Member">
         <form onSubmit={handleSaveEdit} className="space-y-4">
           <div>
@@ -417,12 +434,11 @@ export function MemberProfilePage() {
         </form>
       </Modal>
 
-      {/* Renew / Change Plan Modal */}
       <Modal
         open={renewOpen}
         onClose={() => setRenewOpen(false)}
         title="Renew or Change Membership Plan"
-        subtitle="If the member already has active days left, the renewal automatically starts the day after their current plan expires."
+        subtitle="If the member has active days left, renewal starts the day after their current plan expires."
       >
         <form onSubmit={handleRenew} className="space-y-4">
           <div>
@@ -511,7 +527,6 @@ export function MemberProfilePage() {
         </form>
       </Modal>
 
-      {/* Delete Confirm */}
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
@@ -523,7 +538,6 @@ export function MemberProfilePage() {
         loading={busy}
       />
 
-      {/* Screenshot Preview Modal */}
       <Modal
         open={Boolean(previewImg)}
         onClose={() => setPreviewImg(null)}
@@ -531,9 +545,13 @@ export function MemberProfilePage() {
         maxWidthClass="max-w-xl"
       >
         {previewImg && (
-          <img src={previewImg} alt="Payment proof" className="mx-auto max-h-[70vh] rounded-lg object-contain" />
+          <img
+            src={previewImg}
+            alt="Payment proof"
+            className="mx-auto max-h-[70vh] rounded-xl object-contain"
+          />
         )}
       </Modal>
-    </div>
+    </PageTransition>
   );
 }

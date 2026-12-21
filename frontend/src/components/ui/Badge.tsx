@@ -1,61 +1,75 @@
 import type { MemberStatus, PaymentStatus } from '../../types';
 
-const STATUS_STYLES: Record<string, { label: string; className: string }> = {
+const STATUS_STYLES: Record<string, { label: string; dot: string; className: string }> = {
   active: {
     label: 'Active',
-    className: 'bg-green-50 text-green-700 ring-green-600/20',
+    dot: 'bg-[#16A34A]',
+    className: 'bg-green-50 text-[#16A34A] ring-green-600/20',
   },
   expiring_soon: {
     label: 'Expiring Soon',
-    className: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+    dot: 'bg-[#D97706]',
+    className: 'bg-amber-50 text-[#D97706] ring-amber-600/25',
   },
   expired: {
     label: 'Expired',
-    className: 'bg-red-50 text-red-700 ring-red-600/20',
+    dot: 'bg-[#DC2626]',
+    className: 'bg-red-50 text-[#DC2626] ring-red-600/20',
   },
   pending_payment: {
     label: 'Pending Payment',
-    className: 'bg-blue-50 text-blue-700 ring-blue-600/20',
+    dot: 'bg-[#D97706]',
+    className: 'bg-amber-50 text-[#D97706] ring-amber-600/25',
   },
   suspended: {
     label: 'Suspended',
-    className: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+    dot: 'bg-[#68756B]',
+    className: 'bg-[#F4F7F2] text-[#68756B] ring-[#E5EBE3]',
   },
   cancelled: {
     label: 'Cancelled',
-    className: 'bg-slate-100 text-slate-600 ring-slate-400/20',
+    dot: 'bg-[#68756B]',
+    className: 'bg-[#F4F7F2] text-[#68756B] ring-[#E5EBE3]',
   },
   pending: {
     label: 'Pending',
-    className: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+    dot: 'bg-[#68756B]',
+    className: 'bg-[#F4F7F2] text-[#68756B] ring-[#E5EBE3]',
   },
   pending_verification: {
     label: 'Pending Verification',
-    className: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+    dot: 'bg-[#D97706]',
+    className: 'bg-amber-50 text-[#D97706] ring-amber-600/25',
   },
   paid: {
     label: 'Paid',
-    className: 'bg-green-50 text-green-700 ring-green-600/20',
+    dot: 'bg-[#16A34A]',
+    className: 'bg-green-50 text-[#16A34A] ring-green-600/20',
   },
   rejected: {
     label: 'Rejected',
-    className: 'bg-red-50 text-red-700 ring-red-600/20',
+    dot: 'bg-[#DC2626]',
+    className: 'bg-red-50 text-[#DC2626] ring-red-600/20',
   },
   pending_approval: {
     label: 'Pending Approval',
-    className: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+    dot: 'bg-[#D97706]',
+    className: 'bg-amber-50 text-[#D97706] ring-amber-600/25',
   },
   unused: {
     label: 'Unused',
-    className: 'bg-green-50 text-green-700 ring-green-600/20',
+    dot: 'bg-[#16A34A]',
+    className: 'bg-[#A6D957]/25 text-[#17251D] ring-[#A6D957]/60',
   },
   used: {
     label: 'Used',
-    className: 'bg-blue-50 text-blue-700 ring-blue-600/20',
+    dot: 'bg-[#17251D]',
+    className: 'bg-[#F4F7F2] text-[#17251D] ring-[#E5EBE3]',
   },
   revoked: {
     label: 'Revoked',
-    className: 'bg-red-50 text-red-700 ring-red-600/20',
+    dot: 'bg-[#DC2626]',
+    className: 'bg-red-50 text-[#DC2626] ring-red-600/20',
   },
 };
 
@@ -66,13 +80,15 @@ export function StatusBadge({
 }) {
   const style = STATUS_STYLES[status] ?? {
     label: status.replace(/_/g, ' '),
-    className: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+    dot: 'bg-[#68756B]',
+    className: 'bg-[#F4F7F2] text-[#68756B] ring-[#E5EBE3]',
   };
 
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${style.className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${style.className}`}
     >
+      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
       {style.label}
     </span>
   );

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Users,
@@ -7,11 +8,11 @@ import {
   ShieldCheck,
   BarChart3,
   Settings,
-  Dumbbell,
   LogOut,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { FitFlowLogo } from '../brand/FitFlowLogo';
 
 interface SidebarProps {
   open: boolean;
@@ -37,21 +38,18 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   ];
 
   const content = (
-    <div className="flex h-full flex-col border-r border-slate-200 bg-white">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-green-600 text-white">
-            <Dumbbell className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900">{gym?.name || 'GymFlow'}</p>
-            <p className="truncate text-xs text-slate-500">Owner Dashboard</p>
-          </div>
+    <div className="flex h-full flex-col border-r border-[#E5EBE3] bg-white">
+      <div className="flex items-center justify-between border-b border-[#E5EBE3] px-5 py-4">
+        <div className="min-w-0">
+          <FitFlowLogo variant="wordmark" size="md" />
+          <p className="mt-1 truncate text-xs font-medium text-[#68756B]">
+            {gym?.name || 'Owner Workspace'}
+          </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 lg:hidden"
+          className="rounded-lg p-1.5 text-[#68756B] hover:bg-[#F4F7F2] hover:text-[#17251D] lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
@@ -66,35 +64,47 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             end={end}
             onClick={onClose}
             className={({ isActive }) =>
-              `flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              `group flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 isActive
-                  ? 'bg-green-50 text-green-700'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#17251D] text-white shadow-sm'
+                  : 'text-[#68756B] hover:bg-[#F4F7F2] hover:text-[#17251D]'
               }`
             }
           >
-            <span className="flex items-center gap-2.5 truncate">
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{label}</span>
-            </span>
-            {typeof badge === 'number' && badge > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-white">
-                {badge}
-              </span>
+            {({ isActive }) => (
+              <>
+                <span className="flex items-center gap-2.5 truncate">
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-[#A6D957]' : 'text-[#68756B] group-hover:text-[#17251D]'
+                    }`}
+                  />
+                  <span className="truncate">{label}</span>
+                </span>
+                {typeof badge === 'number' && badge > 0 && (
+                  <span
+                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                      isActive ? 'bg-[#A6D957] text-[#17251D]' : 'bg-amber-100 text-[#D97706]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </>
             )}
           </NavLink>
         ))}
       </nav>
 
-      <div className="border-t border-slate-200 p-3">
-        <div className="mb-2 px-2">
-          <p className="truncate text-xs font-medium text-slate-900">{user?.fullName}</p>
-          <p className="truncate text-xs text-slate-500">{user?.email}</p>
+      <div className="border-t border-[#E5EBE3] p-3">
+        <div className="mb-2 rounded-xl bg-[#F4F7F2] px-3 py-2.5">
+          <p className="truncate text-xs font-semibold text-[#17251D]">{user?.fullName}</p>
+          <p className="truncate text-[11px] text-[#68756B]">{user?.email}</p>
         </div>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-[#68756B] transition hover:bg-red-50 hover:text-[#DC2626]"
         >
           <LogOut className="h-4 w-4" />
           Sign out
@@ -105,16 +115,31 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop sidebar */}
       <aside className="no-print hidden w-64 shrink-0 lg:block">{content}</aside>
 
-      {/* Mobile drawer */}
-      {open && (
-        <div className="no-print fixed inset-0 z-40 flex lg:hidden">
-          <div className="fixed inset-0 bg-slate-900/40" onClick={onClose} />
-          <div className="relative z-10 w-64 max-w-[85vw]">{content}</div>
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <div className="no-print fixed inset-0 z-40 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-[#17251D]/40 backdrop-blur-[1px]"
+              onClick={onClose}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-72 max-w-[85vw]"
+            >
+              {content}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

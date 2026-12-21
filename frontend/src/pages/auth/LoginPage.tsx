@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Dumbbell, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
+import { PageTransition } from '../../components/ui/Motion';
 
 export function LoginPage() {
   const { signIn, user, configured, profileError } = useAuth();
@@ -30,21 +32,27 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-screen flex-col justify-center bg-[#F4F7F2] px-4 py-12">
+      <PageTransition className="mx-auto w-full max-w-md">
+        <div className="mb-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#68756B] transition hover:text-[#17251D]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to fitflow.
+          </Link>
+        </div>
+
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-600 text-white shadow-sm">
-            <Dumbbell className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900">GymFlow</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <FitFlowLogo variant="wordmark" size="lg" />
+          <p className="mt-2.5 text-sm text-[#68756B]">
             Sign in to manage members, plans, and UPI fee verification
           </p>
         </div>
 
         <div className="card p-6 sm:p-8">
           {!configured && (
-            <div className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 Supabase keys are not configured yet. Add <code>VITE_SUPABASE_URL</code> and{' '}
@@ -54,7 +62,7 @@ export function LoginPage() {
           )}
 
           {displayError && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{displayError}</span>
             </div>
@@ -98,14 +106,14 @@ export function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
+          <p className="mt-6 text-center text-sm text-[#68756B]">
             Have a private invite code?{' '}
-            <Link to="/register" className="font-medium text-green-700 hover:underline">
+            <Link to="/register" className="font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-4">
               Register your gym
             </Link>
           </p>
         </div>
-      </div>
+      </PageTransition>
     </div>
   );
 }

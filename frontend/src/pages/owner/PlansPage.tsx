@@ -3,10 +3,11 @@ import { Plus, Edit3, Trash2, ClipboardList, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { formatCurrency, formatPlanDuration } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Spinner } from '../../components/ui/Spinner';
+import { PageTransition, TableSkeleton } from '../../components/ui/Motion';
 import type { MembershipPlan, PlanType } from '../../types';
 
 const DEFAULT_MONTHS: Record<Exclude<PlanType, 'custom'>, number> = {
@@ -18,12 +19,12 @@ const DEFAULT_MONTHS: Record<Exclude<PlanType, 'custom'>, number> = {
 
 export function PlansPage() {
   const { settings } = useAuth();
+  const { notify } = useToast();
   const currency = settings?.currency || 'INR';
 
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<MembershipPlan | null>(null);
@@ -97,16 +98,15 @@ export function PlansPage() {
       };
       if (editing) {
         await apiRequest(`/api/plans/${editing.id}`, { method: 'PATCH', body: payload });
-        setToast('Membership plan updated.');
+        notify('Membership plan updated.');
       } else {
         await apiRequest('/api/plans', { method: 'POST', body: payload });
-        setToast('Membership plan created.');
+        notify('Membership plan created.');
       }
-      setTimeout(() => setToast(''), 3500);
       setModalOpen(false);
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to save plan.');
+      notify(err instanceof Error ? err.message : 'Failed to save plan.', 'error');
     } finally {
       setBusy(false);
     }
@@ -119,47 +119,40 @@ export function PlansPage() {
       const res = await apiRequest<{ message: string }>(`/api/plans/${deleting.id}`, {
         method: 'DELETE',
       });
-      setToast(res.message);
-      setTimeout(() => setToast(''), 4000);
+      notify(res.message);
       setDeleting(null);
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to remove plan.');
+      notify(err instanceof Error ? err.message : 'Failed to remove plan.', 'error');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-5">
+    <PageTransition className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Membership Plans</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Membership Plans</h1>
+          <p className="mt-0.5 text-sm text-[#68756B]">
             Configure monthly, quarterly, half-yearly, yearly, or custom duration plans
           </p>
         </div>
         <button type="button" onClick={openCreate} className="btn-primary">
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 text-[#A6D957]" />
           New Plan
         </button>
       </div>
 
-      {toast && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          {toast}
-        </div>
-      )}
-
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-[#DC2626]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <Spinner label="Loading plans..." />
+        <TableSkeleton rows={4} />
       ) : plans.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
@@ -167,38 +160,45 @@ export function PlansPage() {
           description="Create at least one plan so members can register through your QR code."
           action={
             <button type="button" onClick={openCreate} className="btn-primary">
-              <Plus className="h-4 w-4" /> Create First Plan
+              <Plus className="h-4 w-4 text-[#A6D957]" /> Create First Plan
             </button>
           }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => (
-            <div key={plan.id} className={`card flex flex-col justify-between p-5 ${!plan.is_active ? 'opacity-70' : ''}`}>
+            <div
+              key={plan.id}
+              className={`card flex flex-col justify-between p-5 transition hover:border-[#CFD9CC] ${
+                !plan.is_active ? 'opacity-70' : ''
+              }`}
+            >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">{plan.name}</h3>
+                  <h3 className="font-display text-base font-bold text-[#17251D]">{plan.name}</h3>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      plan.is_active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-600'
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      plan.is_active
+                        ? 'bg-[#A6D957]/30 text-[#17251D]'
+                        : 'bg-[#F4F7F2] text-[#68756B]'
                     }`}
                   >
                     {plan.is_active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-slate-900">
+                <p className="mt-2 font-display text-3xl font-extrabold text-[#17251D] tabular-nums">
                   {formatCurrency(plan.price, currency)}
                 </p>
-                <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+                <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#68756B]">
                   {plan.plan_type.replace('_', ' ')} ·{' '}
                   {formatPlanDuration(plan.plan_type, plan.duration_months, plan.duration_days)}
                 </p>
                 {plan.description && (
-                  <p className="mt-3 text-sm text-slate-600">{plan.description}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-[#68756B]">{plan.description}</p>
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-5 flex items-center justify-end gap-2 border-t border-[#E5EBE3] pt-3.5">
                 <button
                   type="button"
                   onClick={() => openEdit(plan)}
@@ -209,7 +209,7 @@ export function PlansPage() {
                 <button
                   type="button"
                   onClick={() => setDeleting(plan)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                  className="inline-flex items-center gap-1 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Remove
                 </button>
@@ -294,12 +294,12 @@ export function PlansPage() {
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-[#17251D]">
             <input
               type="checkbox"
               checked={form.is_active}
               onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-green-600 focus:ring-green-600"
+              className="h-4 w-4 rounded border-[#CFD9CC] text-[#17251D] focus:ring-[#A6D957]"
             />
             Show this plan on the public member registration form
           </label>
@@ -325,6 +325,6 @@ export function PlansPage() {
         danger
         loading={busy}
       />
-    </div>
+    </PageTransition>
   );
 }

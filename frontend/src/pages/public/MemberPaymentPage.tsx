@@ -6,13 +6,15 @@ import {
   AlertCircle,
   Copy,
   Upload,
-  Dumbbell,
   ExternalLink,
   RefreshCw,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { buildUpiUri, formatCurrency, formatDate, formatDateTime } from '../../lib/format';
+import { useToast } from '../../context/ToastContext';
+import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { StatusBadge } from '../../components/ui/Badge';
+import { PageTransition } from '../../components/ui/Motion';
 import { Spinner } from '../../components/ui/Spinner';
 
 interface MemberPaymentResponse {
@@ -55,6 +57,7 @@ interface MemberPaymentResponse {
 
 export function MemberPaymentPage() {
   const { token } = useParams<{ token: string }>();
+  const { notify } = useToast();
   const [data, setData] = useState<MemberPaymentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -107,6 +110,7 @@ export function MemberPaymentPage() {
       });
       setScreenshot(null);
       setUtr('');
+      notify('Payment reference submitted for verification.');
       await load();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Could not submit payment reference.');
@@ -117,7 +121,7 @@ export function MemberPaymentPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Loading payment details..." />
       </div>
     );
@@ -125,11 +129,15 @@ export function MemberPaymentPage() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-        <div className="card max-w-md p-6 text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-          <h1 className="mt-3 text-lg font-bold text-slate-900">Payment Link Invalid</h1>
-          <p className="mt-1 text-sm text-slate-500">{error || 'Unable to find your registration.'}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2] p-4">
+        <div className="card max-w-md p-7 text-center">
+          <AlertCircle className="mx-auto h-10 w-10 text-[#DC2626]" />
+          <h1 className="mt-3 font-display text-lg font-bold text-[#17251D]">
+            Payment Link Invalid
+          </h1>
+          <p className="mt-1 text-sm text-[#68756B]">
+            {error || 'Unable to find your registration.'}
+          </p>
         </div>
       </div>
     );
@@ -139,27 +147,29 @@ export function MemberPaymentPage() {
   const currency = payment_info.currency || 'INR';
   const canSubmit = payment.status === 'pending' || payment.status === 'rejected';
   const upiUri = payment_info.upi_id
-    ? buildUpiUri(payment_info.upi_id, gym.name, payment.amount, `${member.member_code} ${membership.plan_name_snapshot}`)
+    ? buildUpiUri(
+        payment_info.upi_id,
+        gym.name,
+        payment.amount,
+        `${member.member_code} ${membership.plan_name_snapshot}`
+      )
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8">
-      <div className="mx-auto max-w-md space-y-5">
-        {/* Header */}
+    <div className="min-h-screen bg-[#F4F7F2] px-4 py-8 sm:py-10">
+      <PageTransition className="mx-auto max-w-md space-y-5">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-green-600 text-white">
-            <Dumbbell className="h-5 w-5" />
+          <div className="inline-flex rounded-full border border-[#E5EBE3] bg-white px-3 py-1 text-xs font-semibold text-[#68756B]">
+            Registration & UPI Payment
           </div>
-          <h1 className="mt-3 text-xl font-bold text-slate-900">{gym.name}</h1>
-          <p className="text-xs text-slate-500">Registration & Payment Status</p>
+          <h1 className="mt-3 font-display text-2xl font-extrabold text-[#17251D]">{gym.name}</h1>
         </div>
 
-        {/* Status Banner */}
         {payment.status === 'paid' && (
-          <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-600" />
+          <div className="flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#16A34A]" />
             <div>
-              <p className="font-semibold">Payment Verified & Membership Active!</p>
+              <p className="font-bold">Payment Verified & Membership Active!</p>
               <p className="mt-0.5 text-xs text-green-800">
                 Approved on {formatDateTime(payment.verified_at)}. Valid until{' '}
                 <strong>{formatDate(membership.end_date)}</strong>.
@@ -169,66 +179,72 @@ export function MemberPaymentPage() {
         )}
 
         {payment.status === 'pending_verification' && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#D97706]" />
             <div className="flex-1">
-              <p className="font-semibold">Pending Verification by Gym Owner</p>
+              <p className="font-bold">Pending Verification by Gym Owner</p>
               <p className="mt-0.5 text-xs text-amber-800">
-                UTR <span className="font-mono font-semibold">{payment.utr_number}</span> was submitted on{' '}
-                {formatDateTime(payment.submitted_at)}. Your membership will activate after the gym owner
-                manually verifies the payment in their bank/UPI app.
+                UTR <span className="font-mono font-bold">{payment.utr_number}</span> was submitted on{' '}
+                {formatDateTime(payment.submitted_at)}. Your membership activates after the owner
+                verifies receipt in their bank/UPI app.
               </p>
             </div>
           </div>
         )}
 
         {payment.status === 'rejected' && (
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#DC2626]" />
             <div>
-              <p className="font-semibold">Payment Rejected — Action Required</p>
+              <p className="font-bold">Payment Rejected — Action Required</p>
               <p className="mt-0.5 text-xs text-red-800">
-                Reason: <strong>{payment.rejection_reason}</strong>. Please double-check your payment and
+                Reason: <strong>{payment.rejection_reason}</strong>. Please verify your payment and
                 submit the corrected UTR/reference number below.
               </p>
             </div>
           </div>
         )}
 
-        {/* Member Summary */}
         <div className="card space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Membership Details</h2>
+            <h2 className="font-display text-sm font-bold text-[#17251D]">Membership Summary</h2>
             <StatusBadge status={payment.status} />
           </div>
           <dl className="grid grid-cols-2 gap-y-2.5 text-sm">
-            <dt className="text-slate-500">Member ID</dt>
-            <dd className="text-right font-mono font-semibold text-slate-900">{member.member_code}</dd>
-            <dt className="text-slate-500">Name</dt>
-            <dd className="text-right font-medium text-slate-900">{member.full_name}</dd>
-            <dt className="text-slate-500">Plan</dt>
-            <dd className="text-right font-medium text-slate-900">{membership.plan_name_snapshot}</dd>
-            <dt className="text-slate-500">Validity</dt>
-            <dd className="text-right text-xs font-medium text-slate-700">
+            <dt className="text-[#68756B]">Member ID</dt>
+            <dd className="text-right font-mono font-bold text-[#17251D]">{member.member_code}</dd>
+            <dt className="text-[#68756B]">Name</dt>
+            <dd className="text-right font-semibold text-[#17251D]">{member.full_name}</dd>
+            <dt className="text-[#68756B]">Plan</dt>
+            <dd className="text-right font-semibold text-[#17251D]">
+              {membership.plan_name_snapshot}
+            </dd>
+            <dt className="text-[#68756B]">Validity</dt>
+            <dd className="text-right text-xs font-semibold text-[#17251D]">
               {formatDate(membership.start_date)} – {formatDate(membership.end_date)}
             </dd>
-            <dt className="border-t border-slate-100 pt-2.5 text-slate-600 font-medium">Amount Due</dt>
-            <dd className="border-t border-slate-100 pt-2.5 text-right text-lg font-bold text-green-700">
+            <dt className="border-t border-[#E5EBE3] pt-2.5 font-semibold text-[#17251D]">
+              Amount Due
+            </dt>
+            <dd className="border-t border-[#E5EBE3] pt-2.5 text-right font-display text-lg font-extrabold text-[#17251D] tabular-nums">
               {formatCurrency(payment.amount, currency)}
             </dd>
           </dl>
         </div>
 
-        {/* UPI QR Section & Proof Submission */}
         {canSubmit && (
-          <div className="card space-y-5 p-5">
+          <div className="card space-y-5 p-5 sm:p-6">
             <div className="text-center">
-              <h2 className="text-sm font-semibold text-slate-900">Step 1: Pay via UPI QR</h2>
-              <p className="mt-1 text-xs text-slate-500">{payment_info.payment_instructions}</p>
+              <h2 className="font-display text-sm font-bold text-[#17251D]">
+                Step 1: Pay via UPI QR
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#68756B]">
+                {payment_info.payment_instructions}
+              </p>
             </div>
 
             {payment_info.upi_qr_url ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="rounded-2xl border border-[#E5EBE3] bg-white p-3">
                 <img
                   src={payment_info.upi_qr_url}
                   alt="Gym UPI QR code"
@@ -236,17 +252,20 @@ export function MemberPaymentPage() {
                 />
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
-                The gym has not uploaded a QR image yet. Please use the UPI ID below or pay at the front desk.
+              <div className="rounded-xl border border-dashed border-[#CFD9CC] bg-[#F4F7F2] p-4 text-center text-xs text-[#68756B]">
+                The gym has not uploaded a QR image yet. Please use the UPI ID below or pay at the
+                front desk.
               </div>
             )}
 
             {payment_info.upi_id && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] px-3.5 py-2.5">
                   <div className="min-w-0">
-                    <p className="text-[11px] uppercase tracking-wide text-slate-400">UPI ID</p>
-                    <p className="truncate font-mono text-sm font-semibold text-slate-900">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#68756B]">
+                      UPI ID
+                    </p>
+                    <p className="truncate font-mono text-sm font-bold text-[#17251D]">
                       {payment_info.upi_id}
                     </p>
                   </div>
@@ -255,6 +274,7 @@ export function MemberPaymentPage() {
                     onClick={() => {
                       void navigator.clipboard.writeText(payment_info.upi_id!);
                       setCopied(true);
+                      notify('UPI ID copied.');
                       setTimeout(() => setCopied(false), 2000);
                     }}
                     className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
@@ -264,10 +284,7 @@ export function MemberPaymentPage() {
                 </div>
 
                 {upiUri && (
-                  <a
-                    href={upiUri}
-                    className="btn-secondary w-full text-xs sm:hidden"
-                  >
+                  <a href={upiUri} className="btn-accent w-full text-xs sm:hidden">
                     Open UPI App ({formatCurrency(payment.amount, currency)})
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -275,20 +292,20 @@ export function MemberPaymentPage() {
               </div>
             )}
 
-            <hr className="border-slate-200" />
+            <hr className="border-[#E5EBE3]" />
 
             <form onSubmit={handleSubmitProof} className="space-y-4">
               <div className="text-center">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="font-display text-sm font-bold text-[#17251D]">
                   Step 2: Submit Payment Reference (UTR)
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-[#68756B]">
                   Find the 12-digit UTR / UPI reference number in your payment app receipt.
                 </p>
               </div>
 
               {submitError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{submitError}</span>
                 </div>
@@ -312,8 +329,8 @@ export function MemberPaymentPage() {
 
               <div>
                 <label className="label-text">Payment screenshot (optional)</label>
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-xs font-medium text-slate-600 hover:border-green-400 hover:bg-green-50">
-                  <Upload className="h-4 w-4" />
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#CFD9CC] bg-[#F4F7F2] px-3 py-3 text-xs font-semibold text-[#17251D] transition hover:border-[#17251D]">
+                  <Upload className="h-4 w-4 text-[#68756B]" />
                   <span className="truncate">
                     {screenshot ? screenshot.name : 'Upload PNG, JPG, or WebP (max 5 MB)'}
                   </span>
@@ -326,27 +343,34 @@ export function MemberPaymentPage() {
                 </label>
               </div>
 
-              <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
-                {submitting ? 'Submitting...' : payment.status === 'rejected' ? 'Resubmit Payment Reference' : 'Submit for Verification'}
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+                {submitting
+                  ? 'Submitting...'
+                  : payment.status === 'rejected'
+                    ? 'Resubmit Payment Reference'
+                    : 'Submit for Verification'}
               </button>
             </form>
           </div>
         )}
 
-        {/* Refresh button to check status */}
-        <div className="text-center">
+        <div className="space-y-3 text-center">
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#68756B] hover:text-[#17251D]"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh verification status
           </button>
-          <p className="mt-2 text-[11px] text-slate-400">
+          <p className="text-[11px] text-[#68756B]">
             Bookmark this page to check your approval status anytime.
           </p>
+          <div className="pt-2 flex flex-col items-center gap-1">
+            <span className="text-[11px] text-[#68756B]">Powered by</span>
+            <FitFlowLogo variant="wordmark" size="sm" />
+          </div>
         </div>
-      </div>
+      </PageTransition>
     </div>
   );
 }

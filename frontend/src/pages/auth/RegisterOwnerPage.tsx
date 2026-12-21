@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Dumbbell,
   AlertCircle,
   CheckCircle2,
   KeyRound,
   ShieldCheck,
   Clock,
+  ArrowLeft,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
+import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
+import { PageTransition } from '../../components/ui/Motion';
 
 export function RegisterOwnerPage() {
   const [form, setForm] = useState({
@@ -129,17 +131,19 @@ export function RegisterOwnerPage() {
 
   if (registeredGym) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-        <div className="card w-full max-w-md p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2] px-4 py-10">
+        <PageTransition className="card w-full max-w-md p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-[#D97706]">
             <Clock className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">Registration Submitted</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Your gym <strong>{registeredGym.name}</strong> has been created and your private access code
-            has been redeemed.
+          <h1 className="mt-4 font-display text-xl font-bold text-[#17251D]">
+            Registration Submitted
+          </h1>
+          <p className="mt-2 text-sm text-[#68756B]">
+            Your gym <strong className="text-[#17251D]">{registeredGym.name}</strong> has been
+            created and your private access code has been redeemed.
           </p>
-          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-xs text-amber-900">
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-left text-xs text-amber-900">
             <p className="font-semibold">Status: Pending Super Admin Approval</p>
             <p className="mt-1">
               Dashboard access and member QR registration remain locked until the platform Super Admin
@@ -149,27 +153,36 @@ export function RegisterOwnerPage() {
           <Link to="/login" className="btn-primary mt-6 w-full py-2.5">
             Go to Sign In
           </Link>
-        </div>
+        </PageTransition>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-lg">
+    <div className="flex min-h-screen flex-col justify-center bg-[#F4F7F2] px-4 py-10">
+      <PageTransition className="mx-auto w-full max-w-lg">
+        <div className="mb-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#68756B] transition hover:text-[#17251D]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to fitflow.
+          </Link>
+        </div>
+
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-600 text-white shadow-sm">
-            <Dumbbell className="h-6 w-6" />
-          </div>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">Private Gym Registration</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <FitFlowLogo variant="wordmark" size="lg" />
+          <h1 className="mt-3 font-display text-2xl font-bold text-[#17251D]">
+            Private Gym Registration
+          </h1>
+          <p className="mt-1 text-sm text-[#68756B]">
             Invite-only onboarding. Enter the private access code provided by FitFlow Admin.
           </p>
         </div>
 
         <div className="card p-6 sm:p-8">
-          <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+          <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] p-3.5 text-xs text-[#68756B]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
             <span>
               Public self-registration is disabled. A single-use access code is required and accounts
               are activated after admin verification.
@@ -177,26 +190,25 @@ export function RegisterOwnerPage() {
           </div>
 
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-[#DC2626]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Private Access Code */}
             <div>
               <label className="label-text" htmlFor="access_code">
                 Private Access Code *
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68756B]" />
                   <input
                     id="access_code"
                     required
                     autoComplete="off"
-                    className="input-field pl-9 font-mono uppercase tracking-wider"
+                    className="input-field pl-10 font-mono uppercase tracking-wider"
                     placeholder="FIT-XXXX-XXXX-XXXX"
                     value={form.access_code}
                     onChange={(e) => handleCodeChange(e.target.value)}
@@ -213,14 +225,14 @@ export function RegisterOwnerPage() {
               </div>
 
               {codeError && (
-                <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600">
+                <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[#DC2626]">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                   {codeError}
                 </p>
               )}
 
               {codeVerified?.valid && (
-                <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-green-700">
+                <p className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-[#16A34A]">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   Code verified
                   {codeVerified.expires_at ? ` · Expires ${formatDateTime(codeVerified.expires_at)}` : ''}
@@ -276,13 +288,13 @@ export function RegisterOwnerPage() {
               <label className="label-text" htmlFor="gym_slug">
                 Member registration URL slug *
               </label>
-              <div className="flex items-center rounded-lg border border-slate-300 bg-slate-50 focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-600/20">
-                <span className="pl-3 text-xs text-slate-500">/join/</span>
+              <div className="flex items-center rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] focus-within:border-[#17251D] focus-within:ring-2 focus-within:ring-[#A6D957]/40">
+                <span className="pl-3.5 text-xs font-medium text-[#68756B]">/join/</span>
                 <input
                   id="gym_slug"
                   required
                   pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                  className="w-full rounded-r-lg bg-white px-2 py-2 text-sm text-slate-900"
+                  className="w-full rounded-r-xl bg-white px-2.5 py-2.5 text-sm text-[#17251D]"
                   placeholder="ironcore-fitness"
                   value={form.gym_slug}
                   onChange={(e) =>
@@ -293,7 +305,7 @@ export function RegisterOwnerPage() {
                   }
                 />
               </div>
-              <p className="mt-1 text-xs text-slate-500">Lowercase letters, numbers, and hyphens only.</p>
+              <p className="mt-1 text-xs text-[#68756B]">Lowercase letters, numbers, and hyphens only.</p>
             </div>
 
             <div>
@@ -347,14 +359,14 @@ export function RegisterOwnerPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
+          <p className="mt-6 text-center text-sm text-[#68756B]">
             Already have an account?{' '}
-            <Link to="/login" className="font-medium text-green-700 hover:underline">
+            <Link to="/login" className="font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-4">
               Sign in
             </Link>
           </p>
         </div>
-      </div>
+      </PageTransition>
     </div>
   );
 }

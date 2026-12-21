@@ -1,10 +1,14 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { Clock, AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { AppLayout } from './components/layout/AppLayout';
+import { FitFlowLogo } from './components/brand/FitFlowLogo';
 import { Spinner } from './components/ui/Spinner';
 import { StatusBadge } from './components/ui/Badge';
+import { LandingPage } from './pages/public/LandingPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterOwnerPage } from './pages/auth/RegisterOwnerPage';
 import { SuperAdminPage } from './pages/admin/SuperAdminPage';
@@ -24,25 +28,29 @@ function GymActivationGate() {
   const isSuspended = gym?.status === 'suspended';
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2] p-4">
       <div className="card w-full max-w-md p-6 text-center sm:p-8">
+        <div className="mb-5 flex justify-center">
+          <FitFlowLogo variant="wordmark" size="md" />
+        </div>
+
         <div
-          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
-            isSuspended ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl ${
+            isSuspended ? 'bg-red-100 text-[#DC2626]' : 'bg-amber-100 text-[#D97706]'
           }`}
         >
           {isSuspended ? <AlertTriangle className="h-6 w-6" /> : <Clock className="h-6 w-6" />}
         </div>
 
-        <h1 className="mt-4 text-xl font-bold text-slate-900">
+        <h1 className="mt-4 font-display text-xl font-bold text-[#17251D]">
           {isSuspended ? 'Gym Account Suspended' : 'Awaiting Super Admin Activation'}
         </h1>
 
-        <div className="mt-2 flex justify-center">
+        <div className="mt-2.5 flex justify-center">
           <StatusBadge status={gym?.status || 'pending_approval'} />
         </div>
 
-        <p className="mt-3 text-sm text-slate-600">
+        <p className="mt-3 text-sm leading-relaxed text-[#68756B]">
           {isSuspended
             ? gym?.suspended_reason ||
               'Your gym account has been suspended by the platform administrator.'
@@ -66,7 +74,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, gym, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Checking session..." />
       </div>
     );
@@ -87,7 +95,7 @@ function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Checking Super Admin session..." />
       </div>
     );
@@ -103,98 +111,104 @@ function SuperAdminRoute({ children }: { children: React.ReactNode }) {
 
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          {/* Public Member Flows */}
-          <Route path="/join/:slug" element={<PublicRegisterPage />} />
-          <Route path="/pay/:token" element={<MemberPaymentPage />} />
+    <MotionConfig reducedMotion="user">
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Public Commercial Landing Page */}
+              <Route path="/" element={<LandingPage />} />
 
-          {/* Owner & Super Admin Auth */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterOwnerPage />} />
+              {/* Public Member Flows */}
+              <Route path="/join/:slug" element={<PublicRegisterPage />} />
+              <Route path="/pay/:token" element={<MemberPaymentPage />} />
 
-          {/* Platform Super Admin */}
-          <Route
-            path="/super-admin"
-            element={
-              <SuperAdminRoute>
-                <SuperAdminPage />
-              </SuperAdminRoute>
-            }
-          />
+              {/* Owner & Super Admin Auth */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterOwnerPage />} />
 
-          {/* Protected Owner Dashboard */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <OverviewPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/members"
-            element={
-              <ProtectedRoute>
-                <MembersPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/members/:id"
-            element={
-              <ProtectedRoute>
-                <MemberProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/plans"
-            element={
-              <ProtectedRoute>
-                <PlansPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/payments"
-            element={
-              <ProtectedRoute>
-                <PaymentsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/pending-verification"
-            element={
-              <ProtectedRoute>
-                <PendingVerificationPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/reports"
-            element={
-              <ProtectedRoute>
-                <ReportsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <SettingsPage />
-              </ProtectedRoute>
-            }
-          />
+              {/* Platform Super Admin */}
+              <Route
+                path="/super-admin"
+                element={
+                  <SuperAdminRoute>
+                    <SuperAdminPage />
+                  </SuperAdminRoute>
+                }
+              />
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+              {/* Protected Owner Dashboard */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <OverviewPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/members"
+                element={
+                  <ProtectedRoute>
+                    <MembersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/members/:id"
+                element={
+                  <ProtectedRoute>
+                    <MemberProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/plans"
+                element={
+                  <ProtectedRoute>
+                    <PlansPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/payments"
+                element={
+                  <ProtectedRoute>
+                    <PaymentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/pending-verification"
+                element={
+                  <ProtectedRoute>
+                    <PendingVerificationPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute>
+                    <ReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute>
+                    <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </MotionConfig>
   );
 }
 

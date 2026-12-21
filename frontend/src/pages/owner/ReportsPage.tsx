@@ -16,13 +16,15 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Cell,
 } from 'recharts';
 import { apiRequest, downloadAuthenticatedCsv } from '../../lib/api';
 import { formatCurrency, formatDate } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { StatCard } from '../../components/ui/StatCard';
 import { StatusBadge } from '../../components/ui/Badge';
-import { Spinner } from '../../components/ui/Spinner';
+import { DashboardSkeleton, PageTransition } from '../../components/ui/Motion';
 import type { PaymentRecord } from '../../types';
 
 interface ReportResponse {
@@ -43,6 +45,7 @@ interface ReportResponse {
 
 export function ReportsPage() {
   const { settings } = useAuth();
+  const { notify } = useToast();
   const currency = settings?.currency || 'INR';
 
   const [from, setFrom] = useState('');
@@ -60,7 +63,7 @@ export function ReportsPage() {
       const res = await apiRequest<ReportResponse>(`/api/reports/summary?${qs.toString()}`);
       setData(res);
     } catch (err) {
-      console.error(err);
+      notify(err instanceof Error ? err.message : 'Failed to load reports.', 'error');
     } finally {
       setLoading(false);
     }
@@ -80,8 +83,9 @@ export function ReportsPage() {
         `/api/reports/export/payments.csv?${qs.toString()}`,
         'gym-payments-report.csv'
       );
+      notify('Payments CSV downloaded.');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Export failed.');
+      notify(err instanceof Error ? err.message : 'Export failed.', 'error');
     } finally {
       setExporting(false);
     }
@@ -91,19 +95,22 @@ export function ReportsPage() {
     setExporting(true);
     try {
       await downloadAuthenticatedCsv('/api/reports/export/members.csv', 'gym-members-report.csv');
+      notify('Members CSV downloaded.');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Export failed.');
+      notify(err instanceof Error ? err.message : 'Export failed.', 'error');
     } finally {
       setExporting(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <PageTransition className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Reports</h1>
-          <p className="text-sm text-slate-500">Live financial collections and membership analytics</p>
+          <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Reports</h1>
+          <p className="mt-0.5 text-sm text-[#68756B]">
+            Live financial collections, membership counts, and CSV exports
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -120,16 +127,15 @@ export function ReportsPage() {
             onClick={() => void handleExportPayments()}
             className="btn-primary"
           >
-            <Download className="h-4 w-4" /> Export Payments CSV
+            <Download className="h-4 w-4 text-[#A6D957]" /> Export Payments CSV
           </button>
         </div>
       </div>
 
-      {/* Date Filter */}
       <div className="card p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="label-text text-xs">From date</label>
+            <label className="label-text">From date</label>
             <input
               type="date"
               className="input-field"
@@ -138,7 +144,7 @@ export function ReportsPage() {
             />
           </div>
           <div>
-            <label className="label-text text-xs">To date</label>
+            <label className="label-text">To date</label>
             <input
               type="date"
               className="input-field"
@@ -147,7 +153,7 @@ export function ReportsPage() {
             />
           </div>
           <button type="button" onClick={() => void load(from, to)} className="btn-primary">
-            <Filter className="h-4 w-4" /> Apply Filter
+            <Filter className="h-4 w-4 text-[#A6D957]" /> Apply Filter
           </button>
           {(from || to) && (
             <button
@@ -166,7 +172,7 @@ export function ReportsPage() {
       </div>
 
       {loading || !data ? (
-        <Spinner label="Generating report..." />
+        <DashboardSkeleton />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -176,6 +182,10 @@ export function ReportsPage() {
                 from || to ? data.summary.range_collections : data.summary.total_collections,
                 currency
               )}
+              numericValue={
+                from || to ? data.summary.range_collections : data.summary.total_collections
+              }
+              formatter={(n) => formatCurrency(n, currency)}
               subtext={`All-time: ${formatCurrency(data.summary.total_collections, currency)}`}
               icon={IndianRupee}
               tone="green"
@@ -183,52 +193,82 @@ export function ReportsPage() {
             <StatCard
               label="This Month's Collections"
               value={formatCurrency(data.summary.monthly_collections, currency)}
+              numericValue={data.summary.monthly_collections}
+              formatter={(n) => formatCurrency(n, currency)}
               icon={IndianRupee}
               tone="green"
+              delay={0.04}
             />
             <StatCard
               label="Pending Payments"
               value={formatCurrency(data.summary.pending_payments_amount, currency)}
+              numericValue={data.summary.pending_payments_amount}
+              formatter={(n) => formatCurrency(n, currency)}
               subtext={`${data.summary.pending_payments_count} unpaid / awaiting verification`}
               icon={Clock}
               tone="amber"
+              delay={0.08}
             />
             <StatCard
               label="Active Members"
               value={data.summary.active_members}
+              numericValue={data.summary.active_members}
               subtext={`${data.summary.expiring_soon_members} expiring soon`}
               icon={UserCheck}
               tone="green"
+              delay={0.12}
             />
             <StatCard
               label="New Registrations"
               value={data.summary.new_registrations}
+              numericValue={data.summary.new_registrations}
               subtext={from || to ? 'In selected date range' : 'All time'}
               icon={UserPlus}
               tone="blue"
+              delay={0.16}
             />
             <StatCard
               label="Expired Memberships"
               value={data.summary.expired_members}
+              numericValue={data.summary.expired_members}
               icon={UserX}
               tone="red"
+              delay={0.2}
             />
           </div>
 
           {data.monthly_breakdown.length > 0 && (
             <div className="card p-5">
-              <h2 className="mb-4 text-sm font-semibold text-slate-900">Monthly Collections Breakdown</h2>
+              <h2 className="mb-4 font-display text-sm font-bold text-[#17251D]">
+                Monthly Collections Breakdown
+              </h2>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.monthly_breakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE3" vertical={false} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 12, fill: '#68756B' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 12, fill: '#68756B' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <Tooltip
                       formatter={(value: number) => [formatCurrency(value, currency), 'Collected']}
-                      contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
+                      contentStyle={{ borderRadius: 12, border: '1px solid #E5EBE3', fontSize: 12 }}
                     />
-                    <Bar dataKey="total" fill="#16a34a" radius={[6, 6, 0, 0]} maxBarSize={52} />
+                    <Bar dataKey="total" radius={[8, 8, 0, 0]} maxBarSize={52}>
+                      {data.monthly_breakdown.map((_, idx) => (
+                        <Cell
+                          key={idx}
+                          fill={idx === data.monthly_breakdown.length - 1 ? '#A6D957' : '#17251D'}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -236,19 +276,19 @@ export function ReportsPage() {
           )}
 
           <div className="card overflow-hidden">
-            <div className="border-b border-slate-200 px-5 py-3.5">
-              <h2 className="text-sm font-semibold text-slate-900">
+            <div className="border-b border-[#E5EBE3] px-5 py-4">
+              <h2 className="font-display text-sm font-bold text-[#17251D]">
                 Payment History ({data.payments.length})
               </h2>
             </div>
             {data.payments.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">
+              <p className="px-5 py-10 text-center text-sm text-[#68756B]">
                 No payment records match the selected dates.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-medium uppercase text-slate-500">
+                  <thead className="bg-[#F4F7F2] text-[11px] font-bold uppercase tracking-wider text-[#68756B]">
                     <tr>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Member</th>
@@ -258,22 +298,26 @@ export function ReportsPage() {
                       <th className="px-4 py-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E5EBE3]">
                     {data.payments.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-4 py-3 text-slate-600">{formatDate(p.created_at)}</td>
-                        <td className="px-4 py-3 font-medium text-slate-900">
+                      <tr key={p.id} className="hover:bg-[#F4F7F2]/50">
+                        <td className="px-4 py-3.5 text-[#68756B]">{formatDate(p.created_at)}</td>
+                        <td className="px-4 py-3.5 font-semibold text-[#17251D]">
                           {p.members?.full_name || '—'}
-                          <span className="ml-1.5 font-mono text-xs font-normal text-slate-400">
+                          <span className="ml-1.5 font-mono text-xs font-normal text-[#68756B]">
                             {p.members?.member_code}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{p.membership_plans?.name || '—'}</td>
-                        <td className="px-4 py-3 font-medium">{formatCurrency(p.amount, currency)}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-[#68756B]">
+                          {p.membership_plans?.name || '—'}
+                        </td>
+                        <td className="px-4 py-3.5 font-semibold tabular-nums">
+                          {formatCurrency(p.amount, currency)}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs text-[#68756B]">
                           {p.utr_number || '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3.5">
                           <StatusBadge status={p.status} />
                         </td>
                       </tr>
@@ -285,6 +329,6 @@ export function ReportsPage() {
           </div>
         </>
       )}
-    </div>
+    </PageTransition>
   );
 }

@@ -2,9 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-primary: #17251D;
+  --color-accent: #A6D957;
+  --color-background: #F4F7F2;
+  --color-surface: #FFFFFF;
+  --color-border: #E5EBE3;
+  --color-text: #17251D;
+  --color-text-secondary: #68756B;
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+}
+
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 font-sans;
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.025em;
+    color: var(--color-text);
   }
 
   input,
@@ -16,27 +44,31 @@
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#17251D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#22362B] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#A6D957] px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:bg-[#99CE48] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[#E5EBE3] bg-white px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:border-[#CFD9CC] hover:bg-[#F4F7F2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#B91C1C] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .input-field {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 disabled:bg-slate-100 disabled:text-slate-500;
+    @apply w-full rounded-xl border border-[#E5EBE3] bg-white px-3.5 py-2.5 text-sm text-[#17251D] placeholder:text-[#68756B]/70 transition focus:border-[#17251D] focus:ring-2 focus:ring-[#A6D957]/40 disabled:bg-[#F4F7F2] disabled:text-[#68756B];
   }
 
   .label-text {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-[#68756B];
   }
 
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-[#E5EBE3] bg-white shadow-card;
   }
 }
 
