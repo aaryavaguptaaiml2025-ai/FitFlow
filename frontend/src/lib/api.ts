@@ -1,6 +1,13 @@
 import { supabase } from './supabase';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || '';
+const RAW_API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || '';
+// All endpoint paths already start with /api, so strip trailing slashes and any accidental /api suffix.
+const API_BASE = RAW_API_BASE.replace(/\/+$/, '').replace(/\/api$/i, '');
+
+function buildApiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_BASE}${normalizedPath}`;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -40,7 +47,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     fetchBody = JSON.stringify(body);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(buildApiUrl(path), {
     method,
     headers,
     body: fetchBody,
@@ -61,7 +68,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
 export async function downloadAuthenticatedCsv(path: string, filename: string): Promise<void> {
   const headers = await getAuthHeaders();
-  const res = await fetch(`${API_BASE}${path}`, { headers });
+  const res = await fetch(buildApiUrl(path), { headers });
   if (!res.ok) {
     throw new ApiError('Failed to export CSV report.', res.status);
   }
