@@ -22,6 +22,13 @@ import {
   formatPlanDuration,
   todayISO,
 } from '../../lib/format';
+import {
+  getIndianMobileError,
+  getUtrError,
+  isValidIndianMobile,
+  isValidUtr,
+  UTR_HELPER_TEXT,
+} from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -105,9 +112,17 @@ export function MemberProfilePage() {
     void load();
   }, [id]);
 
+  const editPhoneError = getIndianMobileError(editForm.phone);
+  const canSaveEdit = !busy && isValidIndianMobile(editForm.phone);
+  const renewUtrError =
+    renewForm.payment_method !== 'cash' ? getUtrError(renewForm.utr_number, false) : '';
+  const canSubmitRenew =
+    !busy &&
+    (renewForm.payment_method === 'cash' || isValidUtr(renewForm.utr_number, false));
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!id) return;
+    if (!id || !isValidIndianMobile(editForm.phone)) return;
     setBusy(true);
     try {
       await apiRequest(`/api/members/${id}`, {
@@ -144,6 +159,7 @@ export function MemberProfilePage() {
   const handleRenew = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
+    if (renewForm.payment_method !== 'cash' && !isValidUtr(renewForm.utr_number, false)) return;
     setBusy(true);
     try {
       const res = await apiRequest<{ message: string }>(`/api/members/${id}/renew`, {
@@ -464,10 +480,15 @@ export function MemberProfilePage() {
             <label className="label-text">Mobile number *</label>
             <input
               required
+              type="tel"
               className="input-field"
+              placeholder="10-digit Indian mobile (e.g. 9876543210)"
               value={editForm.phone}
               onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
             />
+            {editPhoneError && (
+              <p className="mt-1 text-xs font-medium text-[#DC2626]">{editPhoneError}</p>
+            )}
           </div>
           <div>
             <label className="label-text">Email</label>
@@ -491,7 +512,7 @@ export function MemberProfilePage() {
             <button type="button" onClick={() => setEditOpen(false)} className="btn-secondary">
               Cancel
             </button>
-            <button type="submit" disabled={busy} className="btn-primary">
+            <button type="submit" disabled={!canSaveEdit} className="btn-primary">
               {busy ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
@@ -565,10 +586,17 @@ export function MemberProfilePage() {
             <div>
               <label className="label-text">UTR / Reference (optional)</label>
               <input
+                inputMode="numeric"
                 className="input-field font-mono"
+                placeholder="12-digit UTR (e.g. 412345678901)"
                 value={renewForm.utr_number}
                 onChange={(e) => setRenewForm({ ...renewForm, utr_number: e.target.value })}
               />
+              {renewUtrError ? (
+                <p className="mt-1 text-xs font-medium text-[#DC2626]">{renewUtrError}</p>
+              ) : (
+                <p className="mt-1 text-xs text-[#68756B]">{UTR_HELPER_TEXT}</p>
+              )}
             </div>
           )}
           <div>
@@ -584,7 +612,7 @@ export function MemberProfilePage() {
             <button type="button" onClick={() => setRenewOpen(false)} className="btn-secondary">
               Cancel
             </button>
-            <button type="submit" disabled={busy} className="btn-primary">
+            <button type="submit" disabled={!canSubmitRenew} className="btn-primary">
               {busy ? 'Processing...' : 'Create Renewal'}
             </button>
           </div>

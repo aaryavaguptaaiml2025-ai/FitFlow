@@ -13,12 +13,43 @@ export function normalizeSlug(value: string): string {
 }
 
 export function normalizeUtr(utr: string): string {
-  return utr.trim().toUpperCase();
+  return utr.trim();
+}
+
+export function isValidUtr(utr: string): boolean {
+  return /^\d{12}$/.test(normalizeUtr(utr));
 }
 
 export function normalizePhone(phone: string): string {
   return phone.replace(/[\s\-()]/g, '').trim();
 }
+
+/**
+ * Normalizes an Indian mobile number by stripping spaces/dashes/parentheses
+ * and an optional +91 / 91 / 0 prefix, returning the 10-digit core when matched.
+ */
+export function normalizeIndianPhone(phone: string): string {
+  const stripped = normalizePhone(phone);
+  if (stripped.startsWith('+91')) {
+    return stripped.slice(3);
+  }
+  if (/^91\d{10}$/.test(stripped)) {
+    return stripped.slice(2);
+  }
+  if (/^0\d{10}$/.test(stripped)) {
+    return stripped.slice(1);
+  }
+  return stripped;
+}
+
+export function isValidIndianMobile(phone: string): boolean {
+  return /^[6-9]\d{9}$/.test(normalizeIndianPhone(phone));
+}
+
+export const INDIAN_MOBILE_ERROR =
+  'Enter a valid 10-digit Indian mobile number starting with 6–9 (optional +91, 91, or 0 prefix).';
+export const UTR_12_DIGIT_ERROR =
+  'Enter an exact 12-digit UTR / UPI reference number (not the app transaction ID).';
 
 export function normalizeMemberName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -115,8 +146,8 @@ export const publicRegisterMemberSchema = z
     full_name: z.string().trim().min(2, 'Full name is required').max(120),
     phone: z
       .string()
-      .transform(normalizePhone)
-      .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number (7–15 digits)'),
+      .transform(normalizeIndianPhone)
+      .refine((v) => /^[6-9]\d{9}$/.test(v), INDIAN_MOBILE_ERROR),
     plan_id: z.string().uuid('Select a valid membership plan'),
     start_date: z.string().regex(isoDateRegex, 'Select a valid start date (YYYY-MM-DD)'),
   })
@@ -135,25 +166,31 @@ export const submitPaymentProofSchema = z.object({
   utr_number: z
     .string()
     .transform(normalizeUtr)
-    .refine(
-      (v) => /^[A-Z0-9\-]{6,35}$/.test(v),
-      'UTR / reference number must be 6–35 alphanumeric characters'
-    ),
+    .refine((v) => /^\d{12}$/.test(v), UTR_12_DIGIT_ERROR),
 });
+
+const optionalUtrSchema = z
+  .union([z.string(), z.null(), z.undefined()])
+  .transform((val) => {
+    if (typeof val !== 'string') return null;
+    const trimmed = normalizeUtr(val);
+    return trimmed === '' ? null : trimmed;
+  })
+  .refine((v) => v === null || /^\d{12}$/.test(v), UTR_12_DIGIT_ERROR);
 
 export const createMemberOwnerSchema = z.object({
   full_name: z.string().trim().min(2, 'Full name is required').max(120),
   phone: z
     .string()
-    .transform(normalizePhone)
-    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number'),
+    .transform(normalizeIndianPhone)
+    .refine((v) => /^[6-9]\d{9}$/.test(v), INDIAN_MOBILE_ERROR),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')).nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
   plan_id: z.string().uuid('Select a valid membership plan'),
   start_date: z.string().regex(isoDateRegex, 'Select a valid start date'),
   initial_payment_status: z.enum(['pending', 'paid']).default('pending'),
   payment_method: z.enum(['upi_qr', 'cash', 'bank_transfer', 'other']).default('upi_qr'),
-  utr_number: z.string().trim().max(35).optional().nullable(),
+  utr_number: optionalUtrSchema.optional(),
   payment_notes: z.string().trim().max(300).optional().nullable(),
 });
 
@@ -161,8 +198,8 @@ export const updateMemberSchema = z.object({
   full_name: z.string().trim().min(2).max(120).optional(),
   phone: z
     .string()
-    .transform(normalizePhone)
-    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number')
+    .transform(normalizeIndianPhone)
+    .refine((v) => /^[6-9]\d{9}$/.test(v), INDIAN_MOBILE_ERROR)
     .optional(),
   email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')).nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
@@ -174,7 +211,7 @@ export const renewMembershipSchema = z.object({
   start_date: z.string().regex(isoDateRegex, 'Select a valid start date'),
   payment_status: z.enum(['pending', 'paid']).default('pending'),
   payment_method: z.enum(['upi_qr', 'cash', 'bank_transfer', 'other']).default('upi_qr'),
-  utr_number: z.string().trim().max(35).optional().nullable(),
+  utr_number: optionalUtrSchema.optional(),
   notes: z.string().trim().max(300).optional().nullable(),
 });
 

@@ -3,8 +3,10 @@ import { computeMembershipStatus, getTodayDateString } from './dates.js';
 import { AppError } from './errors.js';
 import {
   canonicalizePhoneForMatch,
+  INDIAN_MOBILE_ERROR,
+  isValidIndianMobile,
+  normalizeIndianPhone,
   normalizeMemberName,
-  normalizePhone,
 } from './validation.js';
 
 export const MAX_CSV_IMPORT_ROWS = 1000;
@@ -231,7 +233,7 @@ export function buildCsvImportPreview(params: {
     const rowNumber = idx + 2; // 1-based line counting header row
     const rawName = (cells[colIndex.full_name!] ?? '').trim().replace(/\s+/g, ' ');
     const rawPhoneCell = (cells[colIndex.phone!] ?? '').trim().replace(/^'+/, '');
-    const normalizedPhone = normalizePhone(rawPhoneCell);
+    const normalizedPhone = normalizeIndianPhone(rawPhoneCell);
     const rawPlan = (cells[colIndex.plan!] ?? '').trim();
     const rawStart = (cells[colIndex.start_date!] ?? '').trim();
     const rawEnd = (cells[colIndex.end_date!] ?? '').trim();
@@ -242,8 +244,8 @@ export function buildCsvImportPreview(params: {
       errors.push('Name must be 2–120 characters');
     }
 
-    if (!/^\+?\d{7,15}$/.test(normalizedPhone)) {
-      errors.push('Invalid mobile number (7–15 digits)');
+    if (!isValidIndianMobile(rawPhoneCell)) {
+      errors.push(INDIAN_MOBILE_ERROR);
     }
 
     const matchedPlan = rawPlan ? planByName.get(rawPlan.toLowerCase()) ?? null : null;

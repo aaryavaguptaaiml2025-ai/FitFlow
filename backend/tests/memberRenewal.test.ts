@@ -101,9 +101,16 @@ describe('QR member matching (phone + case-insensitive name)', () => {
     assert.equal(canonicalizePhoneForMatch('919876543210'), '9876543210');
   });
 
-  it('matches when both normalized phone and case-insensitive name match', () => {
+  it('matches when both normalized phone and case-insensitive name match (including older +91/0 stored numbers)', () => {
     const match = findMatchingMember(candidates, '  rahul   SHARMA ', '9876543210');
     assert.equal(match?.id, 'm-1');
+
+    const matchOlder0 = findMatchingMember(
+      [{ ...candidates[0], phone: '09876543210' }],
+      'Rahul Sharma',
+      '+91 98765-43210'
+    );
+    assert.equal(matchOlder0?.id, 'm-1');
   });
 
   it('does NOT match on phone alone when family member name differs', () => {

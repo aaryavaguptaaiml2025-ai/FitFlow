@@ -249,7 +249,9 @@ describe('FitFlow multi-tenant, suspension, and payment safety integration tests
     tokenB = sessB.session.access_token;
 
     // Register members via public QR endpoint and submit UTRs so payments are pending_verification
-    const today = new Date().toISOString().slice(0, 10);
+    const { getTodayDateString } = await import('../../src/utils/dates.js');
+    const today = getTodayDateString();
+    const numericSuffix = String(parseInt(runId, 16) % 1000000000).padStart(9, '0');
 
     const regA1 = await apiCall(baseUrl, `/api/public/gyms/${slugA}/register`, {
       method: 'POST',
@@ -261,7 +263,7 @@ describe('FitFlow multi-tenant, suspension, and payment safety integration tests
 
     const subA1 = await apiCall(baseUrl, `/api/public/payments/${regA1.body.submission_token}/submit`, {
       method: 'POST',
-      body: { utr_number: `UTRA1${runId.toUpperCase()}` },
+      body: { utr_number: `411${numericSuffix}` },
     });
     assert.equal(subA1.status, 200);
 
@@ -274,7 +276,7 @@ describe('FitFlow multi-tenant, suspension, and payment safety integration tests
 
     const subA2 = await apiCall(baseUrl, `/api/public/payments/${regA2.body.submission_token}/submit`, {
       method: 'POST',
-      body: { utr_number: `UTRA2${runId.toUpperCase()}` },
+      body: { utr_number: `422${numericSuffix}` },
     });
     assert.equal(subA2.status, 200);
 
@@ -288,7 +290,7 @@ describe('FitFlow multi-tenant, suspension, and payment safety integration tests
 
     const subB = await apiCall(baseUrl, `/api/public/payments/${regB.body.submission_token}/submit`, {
       method: 'POST',
-      body: { utr_number: `UTRB1${runId.toUpperCase()}` },
+      body: { utr_number: `433${numericSuffix}` },
     });
     assert.equal(subB.status, 200);
   });

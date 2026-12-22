@@ -52,9 +52,9 @@ describe('CSV import parsing, validation, and duplicate skipping', () => {
     const csvText = [
       'name,phone,plan,start date,end date',
       'rahul sharma,9876543210,Monthly Basic,2026-12-01,2026-12-31', // duplicate of existing member
-      'Priya Sharma,9876543210,Monthly Basic,2026-12-01,2026-12-31', // same phone, different name -> valid!
+      'Priya Sharma,+91 98765-43210,Monthly Basic,2026-12-01,2026-12-31', // same phone, different name -> valid, stored as 10-digit!
       'Priya Sharma,+919876543210,Monthly Basic,2026-12-01,2026-12-31', // duplicate inside CSV
-      'Broken User,123,Unknown Plan,2026-12-20,2026-12-10', // multiple per-row errors
+      'Broken User,5123456789,Unknown Plan,2026-12-20,2026-12-10', // invalid Indian prefix + unknown plan + date order
       'Expired Member,9988776655,yearly pro,01/11/2026,30/11/2026', // valid expired
     ].join('\n');
 
@@ -75,10 +75,11 @@ describe('CSV import parsing, validation, and duplicate skipping', () => {
 
     assert.equal(preview.rows[0].action, 'skip_duplicate');
     assert.equal(preview.rows[1].action, 'import');
+    assert.equal(preview.rows[1].phone, '9876543210');
     assert.equal(preview.rows[1].computed_status, 'active');
     assert.equal(preview.rows[2].action, 'skip_duplicate');
     assert.equal(preview.rows[3].action, 'error');
-    assert.match(preview.rows[3].error!, /Invalid mobile number/);
+    assert.match(preview.rows[3].error!, /Indian mobile/i);
     assert.match(preview.rows[3].error!, /Plan "Unknown Plan" not found/);
     assert.match(preview.rows[3].error!, /End date cannot be before start date/);
     assert.equal(preview.rows[4].action, 'import');

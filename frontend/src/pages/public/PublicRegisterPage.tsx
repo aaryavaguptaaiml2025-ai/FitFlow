@@ -11,6 +11,7 @@ import {
   formatPlanDuration,
   todayIST,
 } from '../../lib/format';
+import { getIndianMobileError, isValidIndianMobile } from '../../lib/validation';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { PageTransition } from '../../components/ui/Motion';
 import { Spinner } from '../../components/ui/Spinner';
@@ -90,6 +91,8 @@ export function PublicRegisterPage() {
       : startDate > maxStartDate
         ? 'Start date cannot be more than 30 days from today.'
         : '';
+  const phoneError = getIndianMobileError(phone);
+  const canSubmit = !submitting && !startDateError && isValidIndianMobile(phone);
 
   const selectedPlan = data.plans.find((p) => p.id === planId);
   const previewExpiry = selectedPlan
@@ -103,7 +106,7 @@ export function PublicRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slug || startDateError) return;
+    if (!slug || startDateError || !isValidIndianMobile(phone)) return;
     setFormError('');
     setSubmitting(true);
     try {
@@ -203,10 +206,13 @@ export function PublicRegisterPage() {
                   type="tel"
                   required
                   className="input-field"
-                  placeholder="10-digit mobile number"
+                  placeholder="10-digit Indian mobile (e.g. 9876543210)"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
+                {phoneError && (
+                  <p className="mt-1 text-xs font-medium text-[#DC2626]">{phoneError}</p>
+                )}
               </div>
 
               <div>
@@ -278,7 +284,7 @@ export function PublicRegisterPage() {
 
               <button
                 type="submit"
-                disabled={submitting || Boolean(startDateError)}
+                disabled={!canSubmit}
                 className="btn-primary w-full py-3"
               >
                 {submitting ? 'Registering...' : 'Continue to UPI Payment'}

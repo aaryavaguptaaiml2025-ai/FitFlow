@@ -20,6 +20,13 @@ import {
   formatPlanDuration,
   todayISO,
 } from '../../lib/format';
+import {
+  getIndianMobileError,
+  getUtrError,
+  isValidIndianMobile,
+  isValidUtr,
+  UTR_HELPER_TEXT,
+} from '../../lib/validation';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -131,8 +138,18 @@ export function MembersPage() {
       )
     : '';
 
+  const addPhoneError = getIndianMobileError(form.phone);
+  const addUtrError =
+    form.payment_method !== 'cash' ? getUtrError(form.utr_number, false) : '';
+  const canSaveMember =
+    !saving &&
+    isValidIndianMobile(form.phone) &&
+    (form.payment_method === 'cash' || isValidUtr(form.utr_number, false));
+
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidIndianMobile(form.phone)) return;
+    if (form.payment_method !== 'cash' && !isValidUtr(form.utr_number, false)) return;
     setFormError('');
     setSaving(true);
     try {
@@ -554,11 +571,15 @@ export function MembersPage() {
                 <label className="label-text">Mobile number *</label>
                 <input
                   required
+                  type="tel"
                   className="input-field"
-                  placeholder="+91 9876543210"
+                  placeholder="10-digit Indian mobile (e.g. 9876543210)"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
+                {addPhoneError && (
+                  <p className="mt-1 text-xs font-medium text-[#DC2626]">{addPhoneError}</p>
+                )}
               </div>
             </div>
 
@@ -640,11 +661,17 @@ export function MembersPage() {
               <div>
                 <label className="label-text">UTR / Reference number (optional)</label>
                 <input
+                  inputMode="numeric"
                   className="input-field font-mono"
-                  placeholder="Enter transaction reference"
+                  placeholder="12-digit UTR (e.g. 412345678901)"
                   value={form.utr_number}
                   onChange={(e) => setForm({ ...form, utr_number: e.target.value })}
                 />
+                {addUtrError ? (
+                  <p className="mt-1 text-xs font-medium text-[#DC2626]">{addUtrError}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-[#68756B]">{UTR_HELPER_TEXT}</p>
+                )}
               </div>
             )}
 
@@ -671,7 +698,7 @@ export function MembersPage() {
               <button type="button" onClick={() => setAddOpen(false)} className="btn-secondary">
                 Cancel
               </button>
-              <button type="submit" disabled={saving} className="btn-primary">
+              <button type="submit" disabled={!canSaveMember} className="btn-primary">
                 {saving ? 'Saving...' : 'Save Member'}
               </button>
             </div>

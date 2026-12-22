@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { buildUpiUri, formatCurrency, formatDate, formatDateTime } from '../../lib/format';
+import { getUtrError, isValidUtr, UTR_HELPER_TEXT } from '../../lib/validation';
 import { useToast } from '../../context/ToastContext';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -92,9 +93,12 @@ export function MemberPaymentPage() {
     void load();
   }, [token]);
 
+  const utrError = utr.trim().length > 0 ? getUtrError(utr, true) : '';
+  const canSubmitProof = !submitting && isValidUtr(utr, true);
+
   const handleSubmitProof = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || !isValidUtr(utr, true)) return;
     setSubmitError('');
     setSubmitting(true);
     try {
@@ -300,7 +304,7 @@ export function MemberPaymentPage() {
                   Step 2: Submit Payment Reference (UTR)
                 </h2>
                 <p className="mt-0.5 text-xs text-[#68756B]">
-                  Find the 12-digit UTR / UPI reference number in your payment app receipt.
+                  {UTR_HELPER_TEXT}
                 </p>
               </div>
 
@@ -318,13 +322,15 @@ export function MemberPaymentPage() {
                 <input
                   id="utr"
                   required
-                  minLength={6}
-                  maxLength={35}
-                  className="input-field font-mono uppercase"
+                  inputMode="numeric"
+                  className="input-field font-mono"
                   placeholder="e.g. 412345678901"
                   value={utr}
-                  onChange={(e) => setUtr(e.target.value.toUpperCase())}
+                  onChange={(e) => setUtr(e.target.value)}
                 />
+                {utrError && (
+                  <p className="mt-1 text-xs font-medium text-[#DC2626]">{utrError}</p>
+                )}
               </div>
 
               <div>
@@ -343,7 +349,7 @@ export function MemberPaymentPage() {
                 </label>
               </div>
 
-              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+              <button type="submit" disabled={!canSubmitProof} className="btn-primary w-full py-3">
                 {submitting
                   ? 'Submitting...'
                   : payment.status === 'rejected'
