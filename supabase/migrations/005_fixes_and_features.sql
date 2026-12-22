@@ -156,3 +156,46 @@ $$;
 
 REVOKE ALL ON FUNCTION public.approve_payment_atomic(uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.approve_payment_atomic(uuid, uuid, uuid, text) TO service_role;
+
+-- -----------------------------------------------------------------------------
+-- TASK 4: Gym logo and optional cover photo + public gym-branding bucket
+-- -----------------------------------------------------------------------------
+
+ALTER TABLE public.gym_settings
+    ADD COLUMN IF NOT EXISTS logo_url text,
+    ADD COLUMN IF NOT EXISTS logo_path text,
+    ADD COLUMN IF NOT EXISTS cover_photo_url text,
+    ADD COLUMN IF NOT EXISTS cover_photo_path text;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'gym-branding',
+    'gym-branding',
+    true,
+    5242880,
+    ARRAY['image/png', 'image/jpeg', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- -----------------------------------------------------------------------------
+-- TASK 5: Optional member selfie (nullable photo_path + private member-photos bucket)
+-- -----------------------------------------------------------------------------
+
+ALTER TABLE public.members
+    ADD COLUMN IF NOT EXISTS photo_path text;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'member-photos',
+    'member-photos',
+    false,
+    5242880,
+    ARRAY['image/png', 'image/jpeg', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;

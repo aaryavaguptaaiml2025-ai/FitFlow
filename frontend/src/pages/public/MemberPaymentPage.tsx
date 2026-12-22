@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
@@ -8,12 +8,17 @@ import {
   Upload,
   ExternalLink,
   RefreshCw,
+  Camera,
+  Image as ImageIcon,
+  ShieldCheck,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { buildUpiUri, formatCurrency, formatDate, formatDateTime } from '../../lib/format';
+import { resizeAndStripImage } from '../../lib/image';
 import { getUtrError, isValidUtr, UTR_HELPER_TEXT } from '../../lib/validation';
 import { useToast } from '../../context/ToastContext';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
+import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/Badge';
 import { PageTransition } from '../../components/ui/Motion';
 import { Spinner } from '../../components/ui/Spinner';
@@ -24,6 +29,7 @@ interface MemberPaymentResponse {
     slug: string;
     phone: string | null;
     address: string | null;
+    logo_url?: string | null;
   };
   payment_info: {
     upi_id: string | null;
@@ -58,6 +64,7 @@ interface MemberPaymentResponse {
 
 export function MemberPaymentPage() {
   const { token } = useParams<{ token: string }>();
+  const location = useLocation();
   const { notify } = useToast();
   const [data, setData] = useState<MemberPaymentResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +75,12 @@ export function MemberPaymentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [copied, setCopied] = useState(false);
+
+  const [selfiePromptOpen, setSelfiePromptOpen] = useState(
+    Boolean((location.state as { promptSelfie?: boolean } | null)?.promptSelfie)
+  );
+  const [uploadingSelfie, setUploadingSelfie] = useState(false);
+  const [selfieError, setSelfieError] = useState('');
 
   const load = async () => {
     if (!token) return;
@@ -92,6 +105,31 @@ export function MemberPaymentPage() {
   useEffect(() => {
     void load();
   }, [token]);
+
+  const handleSelfieSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !token) return;
+
+    setSelfieError('');
+    setUploadingSelfie(true);
+    try {
+      const processed = await resizeAndStripImage(file, 800);
+      const fd = new FormData();
+      fd.append('photo', processed);
+      await apiRequest(`/api/public/payments/${encodeURIComponent(token)}/photo`, {
+        method: 'POST',
+        auth: false,
+        formData: fd,
+      });
+      setSelfiePromptOpen(false);
+      notify('Photo saved for front desk check-in.');
+    } catch (err) {
+      setSelfieError(err instanceof Error ? err.message : 'Could not upload photo.');
+    } finally {
+      setUploadingSelfie(false);
+    }
+  };
 
   const utrError = utr.trim().length > 0 ? getUtrError(utr, true) : '';
   const canSubmitProof = !submitting && isValidUtr(utr, true);
@@ -163,6 +201,15 @@ export function MemberPaymentPage() {
     <div className="min-h-screen bg-[#F4F7F2] px-4 py-8 sm:py-10">
       <PageTransition className="mx-auto max-w-md space-y-5">
         <div className="text-center">
+          {gym.logo_url && (
+            <div className="mb-3 flex justify-center">
+              <img
+                src={gym.logo_url}
+                alt={`${gym.name} logo`}
+                className="h-14 w-14 rounded-2xl border border-[#E5EBE3] bg-white object-cover shadow-sm"
+              />
+            </div>
+          )}
           <div className="inline-flex rounded-full border border-[#E5EBE3] bg-white px-3 py-1 text-xs font-semibold text-[#68756B]">
             Registration & UPI Payment
           </div>
@@ -376,6 +423,70 @@ export function MemberPaymentPage() {
             <FitFlowLogo variant="wordmark" size="sm" />
           </div>
         </div>
+
+        <Modal
+          open={selfiePromptOpen}
+          onClose={() => {
+            if (!uploadingSelfie) setSelfiePromptOpen(false);
+          }}
+          title="Add an optional photo?"
+          maxWidthClass="max-w-sm"
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-[#68756B]">
+              Adding a quick selfie helps <strong className="text-[#17251D]">so the front desk can recognise you quickly</strong> at check-in.
+            </p>
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] p-3 text-xs text-[#68756B]">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
+              <span>
+                Completely optional. Only <strong className="text-[#17251D]">{gym.name}</strong> can see your photo inside their private dashboard.
+              </span>
+            </div>
+
+            {selfieError && (
+              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[#DC2626]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{selfieError}</span>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="btn-primary w-full cursor-pointer py-2.5">
+                <Camera className="h-4 w-4 text-[#A6D957]" />
+                {uploadingSelfie ? 'Uploading...' : 'Take selfie'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  capture="user"
+                  className="hidden"
+                  disabled={uploadingSelfie}
+                  onChange={(e) => void handleSelfieSelected(e)}
+                />
+              </label>
+
+              <label className="btn-secondary w-full cursor-pointer py-2.5">
+                <ImageIcon className="h-4 w-4" />
+                Choose photo
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  disabled={uploadingSelfie}
+                  onChange={(e) => void handleSelfieSelected(e)}
+                />
+              </label>
+
+              <button
+                type="button"
+                disabled={uploadingSelfie}
+                onClick={() => setSelfiePromptOpen(false)}
+                className="w-full rounded-xl py-2 text-xs font-semibold text-[#68756B] transition hover:bg-[#F4F7F2] hover:text-[#17251D]"
+              >
+                Skip for now
+              </button>
+            </div>
+          </div>
+        </Modal>
       </PageTransition>
     </div>
   );

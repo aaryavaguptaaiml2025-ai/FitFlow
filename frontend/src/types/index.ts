@@ -35,6 +35,10 @@ export interface GymSettings {
   upi_id: string | null;
   upi_qr_url: string | null;
   upi_qr_path: string | null;
+  logo_url?: string | null;
+  logo_path?: string | null;
+  cover_photo_url?: string | null;
+  cover_photo_path?: string | null;
   payment_instructions: string;
   member_id_prefix: string;
   member_seq: number;
@@ -104,6 +108,7 @@ export interface MemberRecord {
   phone: string;
   email: string | null;
   notes: string | null;
+  photo_url?: string | null;
   is_active: boolean;
   current_status: MemberStatus;
   created_at: string;
@@ -134,6 +139,7 @@ export interface PaymentRecord {
     member_code: string;
     full_name: string;
     phone: string;
+    photo_url?: string | null;
   } | null;
   membership_plans?: {
     id?: string;

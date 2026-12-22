@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { requireOwner } from '../middleware/auth.js';
-import { createProofSignedUrl } from '../services/storage.service.js';
+import { createMemberPhotoSignedUrl, createProofSignedUrl } from '../services/storage.service.js';
 import { mapPostgresError } from '../utils/errors.js';
 import { approvePaymentSchema, rejectPaymentSchema } from '../utils/validation.js';
 
@@ -71,7 +71,7 @@ router.get('/pending-verification', async (req, res, next) => {
       .select(`
         id, member_id, membership_id, plan_id, amount, payment_method, utr_number,
         screenshot_path, status, submitted_at, notes, created_at,
-        members ( id, member_code, full_name, phone ),
+        members ( id, member_code, full_name, phone, photo_path ),
         membership_plans ( id, name, plan_type, duration_months, duration_days ),
         memberships ( id, start_date, end_date, status, is_renewal )
       `)
@@ -82,10 +82,25 @@ router.get('/pending-verification', async (req, res, next) => {
     if (error) throw mapPostgresError(error);
 
     const payments = await Promise.all(
-      (data ?? []).map(async (p) => ({
-        ...p,
-        screenshot_url: await createProofSignedUrl(p.screenshot_path),
-      }))
+      (data ?? []).map(async (p) => {
+        const rawMember = Array.isArray(p.members) ? p.members[0] : p.members;
+        const memberPhotoUrl = rawMember
+          ? await createMemberPhotoSignedUrl((rawMember as { photo_path?: string | null }).photo_path)
+          : null;
+        return {
+          ...p,
+          members: rawMember
+            ? {
+                id: rawMember.id,
+                member_code: rawMember.member_code,
+                full_name: rawMember.full_name,
+                phone: rawMember.phone,
+                photo_url: memberPhotoUrl,
+              }
+            : null,
+          screenshot_url: await createProofSignedUrl(p.screenshot_path),
+        };
+      })
     );
 
     res.json({ payments });

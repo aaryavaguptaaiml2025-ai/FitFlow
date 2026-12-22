@@ -23,6 +23,8 @@ interface PublicGymResponse {
     slug: string;
     phone: string | null;
     address: string | null;
+    logo_url?: string | null;
+    cover_photo_url?: string | null;
   };
   currency: string;
   has_upi_qr: boolean;
@@ -131,7 +133,7 @@ export function PublicRegisterPage() {
       if (res.existing_open_payment || res.is_renewal) {
         notify(res.message || 'Redirecting to your payment page.');
       }
-      navigate(`/pay/${res.submission_token}`);
+      navigate(`/pay/${res.submission_token}`, { state: { promptSelfie: true } });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Registration failed.');
     } finally {
@@ -142,7 +144,26 @@ export function PublicRegisterPage() {
   return (
     <div className="min-h-screen bg-[#F4F7F2] px-4 py-8 sm:py-12">
       <PageTransition className="mx-auto max-w-md">
+        {data.gym.cover_photo_url && (
+          <div className="mb-4 overflow-hidden rounded-2xl border border-[#E5EBE3] bg-white shadow-card">
+            <img
+              src={data.gym.cover_photo_url}
+              alt={`${data.gym.name} cover`}
+              className="h-40 w-full object-cover"
+            />
+          </div>
+        )}
+
         <div className="mb-6 text-center">
+          {data.gym.logo_url && (
+            <div className="mb-3 flex justify-center">
+              <img
+                src={data.gym.logo_url}
+                alt={`${data.gym.name} logo`}
+                className="h-16 w-16 rounded-2xl border border-[#E5EBE3] bg-white object-cover shadow-sm"
+              />
+            </div>
+          )}
           <div className="inline-flex rounded-full border border-[#E5EBE3] bg-white px-3 py-1 text-xs font-semibold text-[#68756B]">
             Member Onboarding
           </div>

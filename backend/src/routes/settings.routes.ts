@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { requireOwner } from '../middleware/auth.js';
-import { imageUpload, uploadGymQrImage } from '../services/storage.service.js';
+import {
+  BRANDING_BUCKET,
+  imageUpload,
+  removeStorageObject,
+  uploadGymBrandingImage,
+  uploadGymQrImage,
+} from '../services/storage.service.js';
 import { AppError, mapPostgresError } from '../utils/errors.js';
 import { updateSettingsSchema } from '../utils/validation.js';
 
@@ -115,6 +121,172 @@ router.post('/upi-qr', imageUpload.single('qr_image'), async (req, res, next) =>
 
     res.json({
       message: 'UPI QR code uploaded successfully.',
+      settings,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/settings/logo
+ * Upload or replace the gym logo (PNG/JPG/WebP, max 5MB).
+ */
+router.post('/logo', imageUpload.single('logo'), async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    if (!req.file) {
+      throw new AppError('Please select a logo image file to upload.', 400);
+    }
+
+    const { data: current } = await supabaseAdmin
+      .from('gym_settings')
+      .select('logo_path')
+      .eq('gym_id', gymId)
+      .single();
+
+    const { path, publicUrl } = await uploadGymBrandingImage(
+      gymId,
+      'logo',
+      req.file,
+      current?.logo_path
+    );
+
+    const { data: settings, error } = await supabaseAdmin
+      .from('gym_settings')
+      .update({
+        logo_path: path,
+        logo_url: publicUrl,
+      })
+      .eq('gym_id', gymId)
+      .select('*')
+      .single();
+
+    if (error) throw mapPostgresError(error);
+
+    res.json({
+      message: 'Gym logo uploaded successfully.',
+      settings,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/settings/logo
+ * Remove the gym logo.
+ */
+router.delete('/logo', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const { data: current } = await supabaseAdmin
+      .from('gym_settings')
+      .select('logo_path')
+      .eq('gym_id', gymId)
+      .single();
+
+    if (current?.logo_path) {
+      await removeStorageObject(BRANDING_BUCKET, current.logo_path);
+    }
+
+    const { data: settings, error } = await supabaseAdmin
+      .from('gym_settings')
+      .update({
+        logo_path: null,
+        logo_url: null,
+      })
+      .eq('gym_id', gymId)
+      .select('*')
+      .single();
+
+    if (error) throw mapPostgresError(error);
+
+    res.json({
+      message: 'Gym logo removed.',
+      settings,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/settings/cover-photo
+ * Upload or replace the optional gym cover photo (PNG/JPG/WebP, max 5MB).
+ */
+router.post('/cover-photo', imageUpload.single('cover_photo'), async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    if (!req.file) {
+      throw new AppError('Please select a cover photo file to upload.', 400);
+    }
+
+    const { data: current } = await supabaseAdmin
+      .from('gym_settings')
+      .select('cover_photo_path')
+      .eq('gym_id', gymId)
+      .single();
+
+    const { path, publicUrl } = await uploadGymBrandingImage(
+      gymId,
+      'cover',
+      req.file,
+      current?.cover_photo_path
+    );
+
+    const { data: settings, error } = await supabaseAdmin
+      .from('gym_settings')
+      .update({
+        cover_photo_path: path,
+        cover_photo_url: publicUrl,
+      })
+      .eq('gym_id', gymId)
+      .select('*')
+      .single();
+
+    if (error) throw mapPostgresError(error);
+
+    res.json({
+      message: 'Cover photo uploaded successfully.',
+      settings,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/settings/cover-photo
+ * Remove the optional gym cover photo.
+ */
+router.delete('/cover-photo', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const { data: current } = await supabaseAdmin
+      .from('gym_settings')
+      .select('cover_photo_path')
+      .eq('gym_id', gymId)
+      .single();
+
+    if (current?.cover_photo_path) {
+      await removeStorageObject(BRANDING_BUCKET, current.cover_photo_path);
+    }
+
+    const { data: settings, error } = await supabaseAdmin
+      .from('gym_settings')
+      .update({
+        cover_photo_path: null,
+        cover_photo_url: null,
+      })
+      .eq('gym_id', gymId)
+      .select('*')
+      .single();
+
+    if (error) throw mapPostgresError(error);
+
+    res.json({
+      message: 'Cover photo removed.',
       settings,
     });
   } catch (err) {

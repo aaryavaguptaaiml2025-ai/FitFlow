@@ -20,7 +20,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const { gym, user, pendingVerificationCount, signOut } = useAuth();
+  const { gym, settings, user, pendingVerificationCount, signOut } = useAuth();
 
   const navItems = [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -40,11 +40,31 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   const content = (
     <div className="flex h-full flex-col border-r border-[#E5EBE3] bg-white">
       <div className="flex shrink-0 items-center justify-between border-b border-[#E5EBE3] px-5 py-4">
-        <div className="min-w-0">
-          <FitFlowLogo variant="wordmark" size="md" />
-          <p className="mt-1 truncate text-xs font-medium text-[#68756B]">
-            {gym?.name || 'Owner Workspace'}
-          </p>
+        <div className="flex min-w-0 items-center gap-2.5">
+          {settings?.logo_url ? (
+            <img
+              src={settings.logo_url}
+              alt={`${gym?.name || 'Gym'} logo`}
+              className="h-9 w-9 shrink-0 rounded-xl border border-[#E5EBE3] bg-white object-cover"
+            />
+          ) : null}
+          <div className="min-w-0">
+            {settings?.logo_url ? (
+              <p className="truncate font-display text-sm font-extrabold text-[#17251D]">
+                {gym?.name || 'Owner Workspace'}
+              </p>
+            ) : (
+              <>
+                <FitFlowLogo variant="wordmark" size="md" />
+                <p className="mt-1 truncate text-xs font-medium text-[#68756B]">
+                  {gym?.name || 'Owner Workspace'}
+                </p>
+              </>
+            )}
+            {settings?.logo_url && (
+              <p className="truncate text-[11px] font-medium text-[#68756B]">fitflow workspace</p>
+            )}
+          </div>
         </div>
         <button
           type="button"

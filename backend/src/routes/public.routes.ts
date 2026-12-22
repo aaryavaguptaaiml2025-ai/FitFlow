@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { publicWriteLimiter } from '../middleware/rateLimit.js';
 import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
-import { imageUpload, uploadPaymentProof } from '../services/storage.service.js';
+import { imageUpload, uploadMemberPhoto, uploadPaymentProof } from '../services/storage.service.js';
 import { calculateMembershipEndDate, type PlanType } from '../utils/dates.js';
 import { AppError, mapPostgresError } from '../utils/errors.js';
 import {
@@ -46,7 +46,7 @@ router.get('/gyms/:slug', async (req, res, next) => {
         .order('price', { ascending: true }),
       supabaseAdmin
         .from('gym_settings')
-        .select('currency, upi_id, upi_qr_url, payment_instructions')
+        .select('currency, upi_id, upi_qr_url, payment_instructions, logo_url, cover_photo_url')
         .eq('gym_id', gym.id)
         .maybeSingle(),
     ]);
@@ -59,6 +59,8 @@ router.get('/gyms/:slug', async (req, res, next) => {
         slug: gym.slug,
         phone: gym.phone,
         address: gym.address,
+        logo_url: settings?.logo_url || null,
+        cover_photo_url: settings?.cover_photo_url || null,
       },
       currency: settings?.currency || 'INR',
       has_upi_qr: Boolean(settings?.upi_qr_url || settings?.upi_id),
@@ -324,13 +326,16 @@ router.get('/payments/:token', async (req, res, next) => {
       supabaseAdmin.from('gyms').select('name, slug, phone, address').eq('id', payment.gym_id).single(),
       supabaseAdmin
         .from('gym_settings')
-        .select('upi_id, upi_qr_url, payment_instructions, currency')
+        .select('upi_id, upi_qr_url, payment_instructions, currency, logo_url')
         .eq('gym_id', payment.gym_id)
         .single(),
     ]);
 
     res.json({
-      gym,
+      gym: {
+        ...gym,
+        logo_url: settings?.logo_url || null,
+      },
       payment_info: {
         upi_id: settings?.upi_id || null,
         upi_qr_url: settings?.upi_qr_url || null,
@@ -436,6 +441,74 @@ router.post(
       res.json({
         message: 'Payment reference submitted! Status is now Pending Verification by the gym owner.',
         payment: updated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/public/payments/:token/photo
+ * Token-protected, rate-limited optional member selfie upload.
+ * Stored in the private member-photos bucket under gym_id; never exposed publicly.
+ */
+router.post(
+  '/payments/:token/photo',
+  publicWriteLimiter,
+  imageUpload.single('photo'),
+  async (req, res, next) => {
+    try {
+      const token = String(req.params.token || '').trim();
+      if (!token || token.length < 16) {
+        throw new AppError('Invalid payment link.', 404);
+      }
+
+      if (!req.file) {
+        throw new AppError('Please select or take a photo to upload.', 400);
+      }
+
+      const { data: payment, error: fetchErr } = await supabaseAdmin
+        .from('payments')
+        .select('id, gym_id, member_id')
+        .eq('submission_token', token)
+        .maybeSingle();
+
+      if (fetchErr) throw mapPostgresError(fetchErr);
+      if (!payment) {
+        throw new AppError('Payment record not found.', 404);
+      }
+
+      const { data: member, error: memErr } = await supabaseAdmin
+        .from('members')
+        .select('id, photo_path')
+        .eq('id', payment.member_id)
+        .eq('gym_id', payment.gym_id)
+        .maybeSingle();
+
+      if (memErr) throw mapPostgresError(memErr);
+      if (!member) {
+        throw new AppError('Member record not found.', 404);
+      }
+
+      const photoPath = await uploadMemberPhoto(
+        payment.gym_id,
+        member.id,
+        req.file,
+        member.photo_path
+      );
+
+      const { error: updateErr } = await supabaseAdmin
+        .from('members')
+        .update({ photo_path: photoPath })
+        .eq('id', member.id)
+        .eq('gym_id', payment.gym_id);
+
+      if (updateErr) throw mapPostgresError(updateErr);
+
+      res.json({
+        uploaded: true,
+        message: 'Photo saved for your gym front desk.',
       });
     } catch (err) {
       next(err);

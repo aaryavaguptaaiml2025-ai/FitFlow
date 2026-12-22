@@ -136,7 +136,25 @@ export function PendingVerificationPage() {
             <div key={p.id} className="card p-5 transition hover:border-[#CFD9CC]">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {p.members?.photo_url ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewImg(p.members!.photo_url!)}
+                        className="shrink-0 overflow-hidden rounded-full border border-[#E5EBE3]"
+                        title="View member photo"
+                      >
+                        <img
+                          src={p.members.photo_url}
+                          alt={p.members.full_name}
+                          className="h-9 w-9 object-cover"
+                        />
+                      </button>
+                    ) : p.members ? (
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F7F2] text-xs font-bold text-[#17251D] ring-1 ring-[#E5EBE3]">
+                        {p.members.full_name.slice(0, 2).toUpperCase()}
+                      </div>
+                    ) : null}
                     {p.members ? (
                       <Link
                         to={`/members/${p.members.id}`}
@@ -281,13 +299,13 @@ export function PendingVerificationPage() {
       <Modal
         open={Boolean(previewImg)}
         onClose={() => setPreviewImg(null)}
-        title="Submitted Payment Screenshot"
+        title="Image Preview"
         maxWidthClass="max-w-xl"
       >
         {previewImg && (
           <img
             src={previewImg}
-            alt="Payment proof"
+            alt="Verification preview"
             className="mx-auto max-h-[70vh] rounded-xl object-contain"
           />
         )}

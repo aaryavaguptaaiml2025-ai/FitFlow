@@ -84,7 +84,7 @@ const PRICING_TIERS = [
     name: 'Single Gym',
     price: '₹499',
     period: '/month',
-    description: 'Everything a growing local gym needs to ditch registers and spreadsheets.',
+    description: '₹6499 for first month setup',
     featured: false,
     items: [
       'Unlimited members & plans',
@@ -97,7 +97,7 @@ const PRICING_TIERS = [
     name: 'Pro Studio',
     price: '₹999',
     period: '/month',
-    description: 'Built for high-volume fitness clubs with priority onboarding & support.',
+    description: '₹6999 for first month setup',
     featured: true,
     items: [
       'Everything in Single Gym',

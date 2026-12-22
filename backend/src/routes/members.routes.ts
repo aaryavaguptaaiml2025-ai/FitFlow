@@ -3,7 +3,14 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { requireOwner } from '../middleware/auth.js';
 import { syncGymStatuses } from '../services/expiry.service.js';
 import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
-import { createProofSignedUrl } from '../services/storage.service.js';
+import {
+  createMemberPhotoSignedUrl,
+  createProofSignedUrl,
+  imageUpload,
+  MEMBER_PHOTOS_BUCKET,
+  removeStorageObject,
+  uploadMemberPhoto,
+} from '../services/storage.service.js';
 import {
   calculateMembershipEndDate,
   computeMembershipStatus,
@@ -47,7 +54,7 @@ router.get('/', async (req, res, next) => {
     let query = supabaseAdmin
       .from('members')
       .select(`
-        id, member_code, full_name, phone, email, notes, is_active, current_status, created_at, updated_at,
+        id, member_code, full_name, phone, email, notes, photo_path, is_active, current_status, created_at, updated_at,
         memberships (
           id, plan_id, plan_name_snapshot, fee_snapshot, start_date, end_date, status, is_renewal, created_at
         )
@@ -71,20 +78,24 @@ router.get('/', async (req, res, next) => {
     const { data, error } = await query;
     if (error) throw mapPostgresError(error);
 
-    // Attach latest/primary membership for quick table display
-    const enriched = (data ?? []).map((member) => {
-      const ms = [...(member.memberships ?? [])].sort((a, b) => {
-        if (a.end_date !== b.end_date) return b.end_date.localeCompare(a.end_date);
-        return b.created_at.localeCompare(a.created_at);
-      });
-      const currentMembership =
-        ms.find((x) => x.status === 'active' || x.status === 'expiring_soon') ?? ms[0] ?? null;
+    // Attach latest/primary membership and short-lived signed photo URL
+    const enriched = await Promise.all(
+      (data ?? []).map(async (member) => {
+        const ms = [...(member.memberships ?? [])].sort((a, b) => {
+          if (a.end_date !== b.end_date) return b.end_date.localeCompare(a.end_date);
+          return b.created_at.localeCompare(a.created_at);
+        });
+        const currentMembership =
+          ms.find((x) => x.status === 'active' || x.status === 'expiring_soon') ?? ms[0] ?? null;
+        const photo_url = await createMemberPhotoSignedUrl(member.photo_path);
 
-      return {
-        ...member,
-        current_membership: currentMembership,
-      };
-    });
+        return {
+          ...member,
+          photo_url,
+          current_membership: currentMembership,
+        };
+      })
+    );
 
     res.json({ members: enriched });
   } catch (err) {
@@ -253,15 +264,21 @@ router.get('/:id', async (req, res, next) => {
     if (msErr) throw mapPostgresError(msErr);
     if (payErr) throw mapPostgresError(payErr);
 
-    const paymentsWithUrls = await Promise.all(
-      (payments ?? []).map(async (p) => ({
-        ...p,
-        screenshot_url: await createProofSignedUrl(p.screenshot_path),
-      }))
-    );
+    const [paymentsWithUrls, photoUrl] = await Promise.all([
+      Promise.all(
+        (payments ?? []).map(async (p) => ({
+          ...p,
+          screenshot_url: await createProofSignedUrl(p.screenshot_path),
+        }))
+      ),
+      createMemberPhotoSignedUrl(member.photo_path),
+    ]);
 
     res.json({
-      member,
+      member: {
+        ...member,
+        photo_url: photoUrl,
+      },
       memberships: memberships ?? [],
       payments: paymentsWithUrls,
     });
@@ -525,6 +542,82 @@ router.post('/:id/renew', async (req, res, next) => {
 });
 
 /**
+ * POST /api/members/:id/photo
+ * Owner uploads or replaces a member's private photo (PNG/JPG/WebP, max 5 MB).
+ */
+router.post('/:id/photo', imageUpload.single('photo'), async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const { id } = req.params;
+    if (!req.file) {
+      throw new AppError('Please select a photo image file to upload.', 400);
+    }
+
+    const { data: existing, error: fetchErr } = await supabaseAdmin
+      .from('members')
+      .select('id, photo_path')
+      .eq('id', id)
+      .eq('gym_id', gymId)
+      .maybeSingle();
+
+    if (fetchErr) throw mapPostgresError(fetchErr);
+    if (!existing) throw new AppError('Member not found.', 404);
+
+    const photoPath = await uploadMemberPhoto(gymId, id, req.file, existing.photo_path);
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('members')
+      .update({ photo_path: photoPath })
+      .eq('id', id)
+      .eq('gym_id', gymId);
+
+    if (updateErr) throw mapPostgresError(updateErr);
+
+    const photo_url = await createMemberPhotoSignedUrl(photoPath);
+    res.json({ message: 'Member photo updated.', photo_url });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/members/:id/photo
+ * Owner removes a member's private photo.
+ */
+router.delete('/:id/photo', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const { id } = req.params;
+
+    const { data: existing, error: fetchErr } = await supabaseAdmin
+      .from('members')
+      .select('id, photo_path')
+      .eq('id', id)
+      .eq('gym_id', gymId)
+      .maybeSingle();
+
+    if (fetchErr) throw mapPostgresError(fetchErr);
+    if (!existing) throw new AppError('Member not found.', 404);
+
+    if (existing.photo_path) {
+      await removeStorageObject(MEMBER_PHOTOS_BUCKET, existing.photo_path);
+    }
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('members')
+      .update({ photo_path: null })
+      .eq('id', id)
+      .eq('gym_id', gymId);
+
+    if (updateErr) throw mapPostgresError(updateErr);
+
+    res.json({ message: 'Member photo removed.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * DELETE /api/members/:id
  * Permanently deletes a member only if they have no paid or pending_verification payments.
  */
@@ -538,7 +631,7 @@ router.delete('/:id', async (req, res, next) => {
         async findMemberById(targetGymId, memberId) {
           const { data, error } = await supabaseAdmin
             .from('members')
-            .select('id')
+            .select('id, photo_path')
             .eq('id', memberId)
             .eq('gym_id', targetGymId)
             .maybeSingle();
@@ -562,6 +655,9 @@ router.delete('/:id', async (req, res, next) => {
             .eq('id', memberId)
             .eq('gym_id', targetGymId);
           if (error) throw mapPostgresError(error);
+        },
+        async deleteMemberPhoto(photoPath) {
+          await removeStorageObject(MEMBER_PHOTOS_BUCKET, photoPath);
         },
       },
       gymId,

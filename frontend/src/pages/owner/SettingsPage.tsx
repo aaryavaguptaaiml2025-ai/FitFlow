@@ -8,6 +8,8 @@ import {
   AlertCircle,
   ExternalLink,
   QrCode,
+  Image as ImageIcon,
+  Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +33,8 @@ export function SettingsPage() {
   });
   const [saving, setSaving] = useState(false);
   const [uploadingQr, setUploadingQr] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState('');
   const [regQrDataUrl, setRegQrDataUrl] = useState<string>('');
 
@@ -102,6 +106,78 @@ export function SettingsPage() {
     } finally {
       setUploadingQr(false);
       e.target.value = '';
+    }
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('logo', file);
+      await apiRequest('/api/settings/logo', {
+        method: 'POST',
+        formData: fd,
+      });
+      await refreshProfile();
+      notify('Gym logo uploaded successfully.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload gym logo.');
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setUploadingLogo(true);
+    setError('');
+    try {
+      await apiRequest('/api/settings/logo', { method: 'DELETE' });
+      await refreshProfile();
+      notify('Gym logo removed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove gym logo.');
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('cover_photo', file);
+      await apiRequest('/api/settings/cover-photo', {
+        method: 'POST',
+        formData: fd,
+      });
+      await refreshProfile();
+      notify('Cover photo uploaded successfully.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload cover photo.');
+    } finally {
+      setUploadingCover(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    setUploadingCover(true);
+    setError('');
+    try {
+      await apiRequest('/api/settings/cover-photo', { method: 'DELETE' });
+      await refreshProfile();
+      notify('Cover photo removed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove cover photo.');
+    } finally {
+      setUploadingCover(false);
     }
   };
 
@@ -252,6 +328,110 @@ export function SettingsPage() {
         </form>
 
         <div className="space-y-6">
+          <div className="no-print card space-y-5 p-5">
+            <div>
+              <h2 className="font-display text-sm font-bold text-[#17251D]">Gym Branding</h2>
+              <p className="text-xs text-[#68756B]">
+                Logo appears on your sidebar, QR poster, join &amp; payment pages. Cover photo appears on your join page.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="label-text mb-0">Gym Logo</p>
+              {settings?.logo_url ? (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] p-3">
+                  <img
+                    src={settings.logo_url}
+                    alt={`${gym?.name || 'Gym'} logo`}
+                    className="h-14 w-14 rounded-xl border border-[#E5EBE3] bg-white object-cover"
+                  />
+                  <div className="flex items-center gap-2">
+                    <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingLogo ? 'Uploading...' : 'Replace'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={uploadingLogo}
+                        onChange={(e) => void handleLogoUpload(e)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveLogo()}
+                      disabled={uploadingLogo}
+                      className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#DC2626] hover:bg-red-50 disabled:opacity-55"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label className="btn-secondary w-full cursor-pointer">
+                  <Upload className="h-4 w-4" />
+                  {uploadingLogo ? 'Uploading...' : 'Upload Gym Logo'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    disabled={uploadingLogo}
+                    onChange={(e) => void handleLogoUpload(e)}
+                  />
+                </label>
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="label-text mb-0">Cover Photo (optional)</p>
+              {settings?.cover_photo_url ? (
+                <div className="space-y-2.5">
+                  <div className="overflow-hidden rounded-xl border border-[#E5EBE3] bg-[#F4F7F2]">
+                    <img
+                      src={settings.cover_photo_url}
+                      alt={`${gym?.name || 'Gym'} cover`}
+                      className="h-28 w-full object-cover"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="btn-secondary cursor-pointer px-3 py-1.5 text-xs">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingCover ? 'Uploading...' : 'Replace'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        disabled={uploadingCover}
+                        onChange={(e) => void handleCoverUpload(e)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveCover()}
+                      disabled={uploadingCover}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#DC2626] hover:bg-red-50 disabled:opacity-55"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CFD9CC] bg-[#F4F7F2] py-5 text-center text-xs font-semibold text-[#17251D] transition hover:border-[#17251D]">
+                  <ImageIcon className="h-5 w-5 text-[#68756B]" />
+                  <span>{uploadingCover ? 'Uploading...' : 'Upload Cover Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    disabled={uploadingCover}
+                    onChange={(e) => void handleCoverUpload(e)}
+                  />
+                </label>
+              )}
+              <p className="text-center text-[11px] text-[#68756B]">PNG, JPG, or WebP · Max 5 MB</p>
+            </div>
+          </div>
+
           <div className="no-print card space-y-4 p-5">
             <div>
               <h2 className="font-display text-sm font-bold text-[#17251D]">Your UPI Payment QR</h2>
@@ -292,8 +472,16 @@ export function SettingsPage() {
           </div>
 
           <div className="card space-y-4 p-6 text-center">
-            <div className="flex justify-center">
-              <FitFlowLogo variant="wordmark" size="sm" />
+            <div className="flex flex-col items-center gap-2">
+              {settings?.logo_url ? (
+                <img
+                  src={settings.logo_url}
+                  alt={`${gym?.name || 'Gym'} logo`}
+                  className="h-14 w-14 rounded-2xl border border-[#E5EBE3] bg-white object-cover shadow-sm"
+                />
+              ) : (
+                <FitFlowLogo variant="wordmark" size="sm" />
+              )}
             </div>
             <div>
               <h2 className="font-display text-lg font-extrabold text-[#17251D]">{gym?.name}</h2>

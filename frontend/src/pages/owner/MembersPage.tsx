@@ -385,11 +385,24 @@ export function MembersPage() {
                 >
                   <Link to={`/members/${m.id}`} className="block">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-[#17251D]">{m.full_name}</p>
-                        <p className="mt-0.5 font-mono text-xs text-[#68756B]">
-                          {m.member_code} · {m.phone}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {m.photo_url ? (
+                          <img
+                            src={m.photo_url}
+                            alt={m.full_name}
+                            className="h-10 w-10 shrink-0 rounded-full border border-[#E5EBE3] object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F4F7F2] text-xs font-bold text-[#17251D] ring-1 ring-[#E5EBE3]">
+                            {m.full_name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#17251D]">{m.full_name}</p>
+                          <p className="mt-0.5 font-mono text-xs text-[#68756B]">
+                            {m.member_code} · {m.phone}
+                          </p>
+                        </div>
                       </div>
                       <StatusBadge status={m.current_status} />
                     </div>
@@ -465,13 +478,28 @@ export function MembersPage() {
                           {m.member_code}
                         </td>
                         <td className="px-5 py-3.5">
-                          <Link
-                            to={`/members/${m.id}`}
-                            className="font-semibold text-[#17251D] hover:underline"
-                          >
-                            {m.full_name}
-                          </Link>
-                          <p className="text-xs text-[#68756B]">{m.phone}</p>
+                          <div className="flex items-center gap-3">
+                            {m.photo_url ? (
+                              <img
+                                src={m.photo_url}
+                                alt={m.full_name}
+                                className="h-9 w-9 shrink-0 rounded-full border border-[#E5EBE3] object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F7F2] text-xs font-bold text-[#17251D] ring-1 ring-[#E5EBE3]">
+                                {m.full_name.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <Link
+                                to={`/members/${m.id}`}
+                                className="font-semibold text-[#17251D] hover:underline"
+                              >
+                                {m.full_name}
+                              </Link>
+                              <p className="text-xs text-[#68756B]">{m.phone}</p>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-5 py-3.5 text-[#17251D]">
                           {m.current_membership ? (

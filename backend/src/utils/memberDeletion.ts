@@ -3,9 +3,13 @@ import { AppError } from './errors.js';
 export const PROTECTED_PAYMENT_STATUSES = ['paid', 'pending_verification'] as const;
 
 export interface MemberDeletionRepo {
-  findMemberById(gymId: string, memberId: string): Promise<{ id: string } | null>;
+  findMemberById(
+    gymId: string,
+    memberId: string
+  ): Promise<{ id: string; photo_path?: string | null } | null>;
   countProtectedPayments(gymId: string, memberId: string): Promise<number>;
   deleteMember(gymId: string, memberId: string): Promise<void>;
+  deleteMemberPhoto?(photoPath: string): Promise<void>;
 }
 
 /**
@@ -36,4 +40,8 @@ export async function deleteMemberSafely(
   }
 
   await repo.deleteMember(gymId, memberId);
+
+  if (existing.photo_path && repo.deleteMemberPhoto) {
+    await repo.deleteMemberPhoto(existing.photo_path);
+  }
 }
