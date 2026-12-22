@@ -39,7 +39,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   const content = (
     <div className="flex h-full flex-col border-r border-[#E5EBE3] bg-white">
-      <div className="flex items-center justify-between border-b border-[#E5EBE3] px-5 py-4">
+      <div className="flex shrink-0 items-center justify-between border-b border-[#E5EBE3] px-5 py-4">
         <div className="min-w-0">
           <FitFlowLogo variant="wordmark" size="md" />
           <p className="mt-1 truncate text-xs font-medium text-[#68756B]">
@@ -56,7 +56,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {navItems.map(({ to, label, icon: Icon, end, badge }) => (
           <NavLink
             key={to}
@@ -96,7 +96,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         ))}
       </nav>
 
-      <div className="border-t border-[#E5EBE3] p-3">
+      <div className="shrink-0 border-t border-[#E5EBE3] p-3">
         <div className="mb-2 rounded-xl bg-[#F4F7F2] px-3 py-2.5">
           <p className="truncate text-xs font-semibold text-[#17251D]">{user?.fullName}</p>
           <p className="truncate text-[11px] text-[#68756B]">{user?.email}</p>
@@ -115,7 +115,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="no-print hidden w-64 shrink-0 lg:block">{content}</aside>
+      <aside className="no-print hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{content}</aside>
 
       <AnimatePresence>
         {open && (
