@@ -93,7 +93,7 @@ export function PendingVerificationPage() {
 
   return (
     <PageTransition className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="page-header-accent">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
             Pending Verification

@@ -249,26 +249,30 @@ export function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="px-4 pb-14 pt-14 sm:px-6 sm:pt-20">
-        <div className="mx-auto max-w-4xl text-center">
+      <section className="relative overflow-hidden bg-gradient-to-b from-tone-green-bg via-canvas to-canvas px-4 pb-14 pt-14 sm:px-6 sm:pt-20">
+        <div
+          className="pointer-events-none absolute left-1/2 top-0 -z-0 h-80 w-[44rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-accent/25 via-tone-blue-chip/35 to-tone-violet-chip/25 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 mx-auto max-w-4xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#E5EBE3] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#17251D] shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-[#A6D957]" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-tone-green-border bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm">
+              <span className="h-2 w-2 rounded-full bg-brand-600" />
               Private Invite-Only Gym Management SaaS
             </span>
 
-            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-[#17251D] sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-primary sm:text-5xl lg:text-6xl">
               Run your gym.
-              <span className="block text-[#17251D]">
+              <span className="block text-primary">
                 Not the{' '}
                 <span className="relative inline-block">
                   <span className="relative z-10">paperwork.</span>
                   <span
-                    className="absolute bottom-1 left-0 right-0 -z-0 h-3 rounded-full bg-[#A6D957]/60 sm:bottom-1.5 sm:h-4"
+                    className="absolute bottom-1 left-0 right-0 -z-0 h-3 rounded-full bg-gradient-to-r from-accent via-brand-500/75 to-tone-blue-border sm:bottom-1.5 sm:h-4"
                     aria-hidden="true"
                   />
                 </span>
@@ -357,22 +361,42 @@ export function LandingPage() {
                   >
                     <div className="grid gap-3 sm:grid-cols-4">
                       {[
-                        { label: 'Active Members', value: '184', note: '94% retention' },
-                        { label: 'Monthly Collected', value: '₹2,42,500', note: 'Direct to bank' },
-                        { label: 'Expiring in 3 Days', value: '7', note: 'Highlighted automatically' },
-                        { label: 'Pending Review', value: '3', note: 'Awaiting UTR check' },
+                        {
+                          label: 'Active Members',
+                          value: '184',
+                          note: '94% retention',
+                          cls: 'border-tone-green-border bg-gradient-to-br from-white to-tone-green-bg',
+                        },
+                        {
+                          label: 'Monthly Collected',
+                          value: '₹2,42,500',
+                          note: 'Direct to bank',
+                          cls: 'border-tone-violet-border bg-gradient-to-br from-white to-tone-violet-bg',
+                        },
+                        {
+                          label: 'Expiring in 3 Days',
+                          value: '7',
+                          note: 'Highlighted automatically',
+                          cls: 'border-tone-amber-border bg-gradient-to-br from-white to-tone-amber-bg',
+                        },
+                        {
+                          label: 'Pending Review',
+                          value: '3',
+                          note: 'Awaiting UTR check',
+                          cls: 'border-tone-blue-border bg-gradient-to-br from-white to-tone-blue-bg',
+                        },
                       ].map((kpi) => (
                         <div
                           key={kpi.label}
-                          className="rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/50 p-4"
+                          className={`rounded-2xl border p-4 ${kpi.cls}`}
                         >
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#68756B]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                             {kpi.label}
                           </p>
-                          <p className="mt-1.5 font-display text-2xl font-bold text-[#17251D]">
+                          <p className="mt-1.5 font-display text-2xl font-bold text-primary">
                             {kpi.value}
                           </p>
-                          <p className="mt-1 text-xs text-[#68756B]">{kpi.note}</p>
+                          <p className="mt-1 text-xs text-muted">{kpi.note}</p>
                         </div>
                       ))}
                     </div>
@@ -394,7 +418,14 @@ export function LandingPage() {
                                 className="w-full rounded-t-lg transition-all"
                                 style={{
                                   height: `${h}%`,
-                                  backgroundColor: i === 5 ? '#A6D957' : '#17251D',
+                                  backgroundColor: [
+                                    '#3B82F6',
+                                    '#0EA5E9',
+                                    '#10B981',
+                                    '#7C3AED',
+                                    '#89C734',
+                                    '#16A34A',
+                                  ][i],
                                 }}
                               />
                               <span className="text-[10px] font-medium text-[#68756B]">
@@ -529,14 +560,22 @@ export function LandingPage() {
           </div>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
+            {FEATURES.map((f, idx) => {
               const Icon = f.icon;
+              const chipStyles = [
+                'bg-tone-green-chip text-tone-green-text ring-1 ring-tone-green-border',
+                'bg-tone-violet-chip text-tone-violet-text ring-1 ring-tone-violet-border',
+                'bg-tone-blue-chip text-tone-blue-text ring-1 ring-tone-blue-border',
+                'bg-tone-amber-chip text-tone-amber-text ring-1 ring-tone-amber-border',
+                'bg-tone-green-chip text-tone-green-text ring-1 ring-tone-green-border',
+                'bg-tone-red-chip text-tone-red-text ring-1 ring-tone-red-border',
+              ][idx % 6];
               return (
                 <div
                   key={f.title}
                   className="rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/40 p-6 transition hover:border-[#CFD9CC] hover:bg-white hover:shadow-card"
                 >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#17251D] text-[#A6D957]">
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${chipStyles}`}>
                     <Icon className="h-5 w-5" />
                   </div>
                   <h3 className="mt-4 font-display text-lg font-bold text-[#17251D]">{f.title}</h3>

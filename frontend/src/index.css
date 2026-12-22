@@ -70,6 +70,10 @@
   .card {
     @apply rounded-2xl border border-[#E5EBE3] bg-white shadow-card;
   }
+
+  .page-header-accent {
+    @apply flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-white via-brand-50/70 to-tone-green-bg px-5 py-4 shadow-card;
+  }
 }
 
 @media print {

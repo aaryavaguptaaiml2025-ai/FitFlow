@@ -43,6 +43,8 @@ interface ReportResponse {
   payments: PaymentRecord[];
 }
 
+const REPORT_BAR_COLORS = ['#3B82F6', '#0EA5E9', '#10B981', '#16A34A', '#7C3AED', '#89C734'];
+
 export function ReportsPage() {
   const { settings } = useAuth();
   const { notify } = useToast();
@@ -105,7 +107,7 @@ export function ReportsPage() {
 
   return (
     <PageTransition className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="page-header-accent">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Reports</h1>
           <p className="mt-0.5 text-sm text-[#68756B]">
@@ -188,7 +190,7 @@ export function ReportsPage() {
               formatter={(n) => formatCurrency(n, currency)}
               subtext={`All-time: ${formatCurrency(data.summary.total_collections, currency)}`}
               icon={IndianRupee}
-              tone="green"
+              tone="violet"
             />
             <StatCard
               label="This Month's Collections"
@@ -265,7 +267,11 @@ export function ReportsPage() {
                       {data.monthly_breakdown.map((_, idx) => (
                         <Cell
                           key={idx}
-                          fill={idx === data.monthly_breakdown.length - 1 ? '#A6D957' : '#17251D'}
+                          fill={
+                            idx === data.monthly_breakdown.length - 1
+                              ? '#16A34A'
+                              : REPORT_BAR_COLORS[idx % REPORT_BAR_COLORS.length]
+                          }
                         />
                       ))}
                     </Bar>

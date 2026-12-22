@@ -42,7 +42,7 @@ export function PaymentsPage() {
 
   return (
     <PageTransition className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="page-header-accent">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Payments</h1>
           <p className="mt-0.5 text-sm text-[#68756B]">Complete transaction and verification history</p>

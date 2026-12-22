@@ -191,13 +191,15 @@ export function SettingsPage() {
 
   return (
     <PageTransition className="space-y-6">
-      <div className="no-print">
-        <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
-          Settings & QR Codes
-        </h1>
-        <p className="mt-0.5 text-sm text-[#68756B]">
-          Configure your UPI QR payment details and share your member registration QR poster
-        </p>
+      <div className="no-print page-header-accent">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-[#17251D]">
+            Settings & QR Codes
+          </h1>
+          <p className="mt-0.5 text-sm text-[#68756B]">
+            Configure your UPI QR payment details and share your member registration QR poster
+          </p>
+        </div>
       </div>
 
       {error && (

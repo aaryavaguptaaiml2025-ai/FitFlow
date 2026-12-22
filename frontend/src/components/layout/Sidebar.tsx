@@ -86,25 +86,31 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             className={({ isActive }) =>
               `group flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 isActive
-                  ? 'bg-[#17251D] text-white shadow-sm'
-                  : 'text-[#68756B] hover:bg-[#F4F7F2] hover:text-[#17251D]'
+                  ? 'bg-gradient-to-r from-primary to-brand-700 text-white shadow-sm ring-1 ring-accent/40'
+                  : 'text-muted hover:bg-brand-50 hover:text-primary'
               }`
             }
           >
             {({ isActive }) => (
               <>
                 <span className="flex items-center gap-2.5 truncate">
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-[#A6D957]' : 'text-[#68756B] group-hover:text-[#17251D]'
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
+                      isActive
+                        ? 'bg-accent text-primary'
+                        : 'bg-brand-50 text-muted group-hover:bg-tone-green-chip group-hover:text-tone-green-text'
                     }`}
-                  />
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
                   <span className="truncate">{label}</span>
                 </span>
                 {typeof badge === 'number' && badge > 0 && (
                   <span
                     className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
-                      isActive ? 'bg-[#A6D957] text-[#17251D]' : 'bg-amber-100 text-[#D97706]'
+                      isActive
+                        ? 'bg-accent text-primary'
+                        : 'bg-tone-amber-chip text-tone-amber-text ring-1 ring-tone-amber-border'
                     }`}
                   >
                     {badge}

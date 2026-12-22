@@ -21,6 +21,44 @@ export default {
           800: '#17251D',
           900: '#0F1A14',
         },
+        tone: {
+          green: {
+            bg: '#ECFDF3',
+            border: '#BBF7D0',
+            text: '#15803D',
+            chip: '#DCFCE7',
+          },
+          amber: {
+            bg: '#FFFBEB',
+            border: '#FDE68A',
+            text: '#B45309',
+            chip: '#FEF3C7',
+          },
+          red: {
+            bg: '#FEF2F2',
+            border: '#FECACA',
+            text: '#B91C1C',
+            chip: '#FEE2E2',
+          },
+          blue: {
+            bg: '#EFF6FF',
+            border: '#BFDBFE',
+            text: '#1D4ED8',
+            chip: '#DBEAFE',
+          },
+          violet: {
+            bg: '#F5F3FF',
+            border: '#DDD6FE',
+            text: '#6D28D9',
+            chip: '#EDE9FE',
+          },
+          slate: {
+            bg: '#F4F7F2',
+            border: '#DCE5D9',
+            text: '#475569',
+            chip: '#E7EFE4',
+          },
+        },
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],

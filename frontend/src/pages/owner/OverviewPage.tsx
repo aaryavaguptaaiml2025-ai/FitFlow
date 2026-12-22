@@ -30,6 +30,15 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { DashboardSkeleton, MotionCard, PageTransition } from '../../components/ui/Motion';
 import type { DashboardOverview } from '../../types';
 
+const CHART_SERIES_COLORS = [
+  '#3B82F6',
+  '#0EA5E9',
+  '#10B981',
+  '#16A34A',
+  '#7C3AED',
+  '#89C734',
+];
+
 export function OverviewPage() {
   const { gym, settings, refreshPendingCount } = useAuth();
   const [data, setData] = useState<DashboardOverview | null>(null);
@@ -73,7 +82,7 @@ export function OverviewPage() {
 
   return (
     <PageTransition className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="page-header-accent">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[#17251D]">Overview</h1>
           <p className="mt-0.5 text-sm text-[#68756B]">
@@ -162,7 +171,7 @@ export function OverviewPage() {
           formatter={(n) => formatCurrency(n, currency)}
           subtext={`${formatCurrency(stats.monthly_collected, currency)} this month`}
           icon={IndianRupee}
-          tone="green"
+          tone="violet"
           delay={0.2}
         />
       </div>
@@ -212,7 +221,11 @@ export function OverviewPage() {
                   {data.monthly_chart.map((_, idx) => (
                     <Cell
                       key={idx}
-                      fill={idx === data.monthly_chart.length - 1 ? '#A6D957' : '#17251D'}
+                      fill={
+                        idx === data.monthly_chart.length - 1
+                          ? '#16A34A'
+                          : CHART_SERIES_COLORS[idx % CHART_SERIES_COLORS.length]
+                      }
                     />
                   ))}
                 </Bar>
