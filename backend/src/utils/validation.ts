@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validatePublicStartDate } from './dates.js';
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -109,15 +110,26 @@ export const updatePlanSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
-export const publicRegisterMemberSchema = z.object({
-  full_name: z.string().trim().min(2, 'Full name is required').max(120),
-  phone: z
-    .string()
-    .transform(normalizePhone)
-    .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number (7–15 digits)'),
-  plan_id: z.string().uuid('Select a valid membership plan'),
-  start_date: z.string().regex(isoDateRegex, 'Select a valid start date (YYYY-MM-DD)'),
-});
+export const publicRegisterMemberSchema = z
+  .object({
+    full_name: z.string().trim().min(2, 'Full name is required').max(120),
+    phone: z
+      .string()
+      .transform(normalizePhone)
+      .refine((v) => /^\+?\d{7,15}$/.test(v), 'Enter a valid mobile number (7–15 digits)'),
+    plan_id: z.string().uuid('Select a valid membership plan'),
+    start_date: z.string().regex(isoDateRegex, 'Select a valid start date (YYYY-MM-DD)'),
+  })
+  .superRefine((data, ctx) => {
+    const check = validatePublicStartDate(data.start_date);
+    if (!check.valid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['start_date'],
+        message: check.error || 'Invalid start date',
+      });
+    }
+  });
 
 export const submitPaymentProofSchema = z.object({
   utr_number: z

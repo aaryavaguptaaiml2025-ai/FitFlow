@@ -118,3 +118,44 @@ export function daysUntil(dateStr: string, todayStr = getTodayDateString()): num
   const diffMs = parseISODate(dateStr).getTime() - parseISODate(todayStr).getTime();
   return Math.round(diffMs / 86_400_000);
 }
+
+export const MAX_PUBLIC_START_DAYS_AHEAD = 30;
+
+export function isValidCalendarISODate(dateStr: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
+
+/**
+ * Validates that a public registration start date is a real calendar date
+ * between today (Asia/Kolkata) and today + 30 days inclusive.
+ */
+export function validatePublicStartDate(
+  startDate: string,
+  todayStr = getTodayDateString()
+): { valid: boolean; error?: string } {
+  if (!isValidCalendarISODate(startDate)) {
+    return { valid: false, error: 'Select a valid start date (YYYY-MM-DD)' };
+  }
+  if (startDate < todayStr) {
+    return { valid: false, error: 'Start date cannot be in the past' };
+  }
+  const maxDate = addDays(todayStr, MAX_PUBLIC_START_DAYS_AHEAD);
+  if (startDate > maxDate) {
+    return {
+      valid: false,
+      error: `Start date cannot be more than ${MAX_PUBLIC_START_DAYS_AHEAD} days from today`,
+    };
+  }
+  return { valid: true };
+}

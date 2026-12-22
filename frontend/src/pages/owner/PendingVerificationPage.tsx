@@ -9,7 +9,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import { formatCurrency, formatDateTime } from '../../lib/format';
+import { formatCurrency, formatDate, formatDateTime } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -169,6 +169,19 @@ export function PendingVerificationPage() {
                       </span>
                     </div>
                     <div>
+                      <span className="text-xs text-[#68756B]">Requested Dates: </span>
+                      <span className="font-semibold text-[#17251D]">
+                        {p.memberships
+                          ? `${formatDate(p.memberships.start_date)} – ${formatDate(p.memberships.end_date)}`
+                          : '—'}
+                      </span>
+                      {p.memberships?.is_renewal && (
+                        <span className="ml-1.5 rounded bg-[#F4F7F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#68756B]">
+                          Renewal
+                        </span>
+                      )}
+                    </div>
+                    <div>
                       <span className="text-xs text-[#68756B]">UTR / Ref: </span>
                       <span className="rounded-lg bg-[#F4F7F2] px-2 py-0.5 font-mono text-xs font-bold text-[#17251D]">
                         {p.utr_number || '—'}
@@ -224,7 +237,11 @@ export function PendingVerificationPage() {
           approving
             ? `Have you verified ${formatCurrency(approving.amount, currency)} (UTR: ${
                 approving.utr_number
-              }) from ${approving.members?.full_name || 'this member'} in your bank / UPI app? Approving will mark this payment as Paid and activate/renew their membership.`
+              }) from ${approving.members?.full_name || 'this member'} in your bank / UPI app?${
+                approving.memberships
+                  ? ` Requested period: ${formatDate(approving.memberships.start_date)} – ${formatDate(approving.memberships.end_date)}.`
+                  : ''
+              } Approving will mark this payment as Paid and activate/renew their membership.`
             : ''
         }
         confirmLabel="Yes, Mark Paid & Activate"

@@ -1,10 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addDays,
   addMonths,
   calculateMembershipEndDate,
   computeMembershipStatus,
+  isValidCalendarISODate,
   resolveRenewalStartDate,
+  validatePublicStartDate,
 } from '../src/utils/dates.js';
 import { escapeCsvCell, toCsv } from '../src/utils/csv.js';
 
@@ -50,6 +53,26 @@ describe('membership date and expiry calculations', () => {
     assert.equal(computeMembershipStatus('2026-05-10', '2026-05-10', 3), 'expiring_soon');
     assert.equal(computeMembershipStatus('2026-05-13', '2026-05-10', 3), 'expiring_soon');
     assert.equal(computeMembershipStatus('2026-05-14', '2026-05-10', 3), 'active');
+  });
+
+  it('validates public registration start dates against IST today and 30-day window', () => {
+    const today = '2026-12-22';
+    assert.equal(isValidCalendarISODate('2026-02-30'), false);
+    assert.equal(isValidCalendarISODate('2024-02-29'), true);
+
+    assert.equal(validatePublicStartDate(today, today).valid, true);
+    assert.equal(validatePublicStartDate(addDays(today, 30), today).valid, true);
+
+    const past = validatePublicStartDate(addDays(today, -1), today);
+    assert.equal(past.valid, false);
+    assert.match(past.error!, /past/i);
+
+    const tooFar = validatePublicStartDate(addDays(today, 31), today);
+    assert.equal(tooFar.valid, false);
+    assert.match(tooFar.error!, /30 days/i);
+
+    const badDate = validatePublicStartDate('2026-02-30', today);
+    assert.equal(badDate.valid, false);
   });
 });
 

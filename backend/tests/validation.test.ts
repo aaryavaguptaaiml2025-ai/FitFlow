@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { addDays, getTodayDateString } from '../src/utils/dates.js';
 import {
   createAccessCodeSchema,
   createPlanSchema,
@@ -38,13 +39,41 @@ describe('validation schemas', () => {
   });
 
   it('normalizes phone numbers on member registration', () => {
+    const todayIst = getTodayDateString();
     const parsed = publicRegisterMemberSchema.parse({
       full_name: 'Rahul Sharma',
       phone: '+91 98765-43210',
       plan_id: '550e8400-e29b-41d4-a716-446655440000',
-      start_date: '2026-05-01',
+      start_date: todayIst,
     });
     assert.equal(parsed.phone, '+919876543210');
+  });
+
+  it('rejects public registration start dates before today IST or >30 days ahead', () => {
+    const todayIst = getTodayDateString();
+    assert.throws(() =>
+      publicRegisterMemberSchema.parse({
+        full_name: 'Rahul Sharma',
+        phone: '+919876543210',
+        plan_id: '550e8400-e29b-41d4-a716-446655440000',
+        start_date: addDays(todayIst, -1),
+      })
+    );
+    assert.throws(() =>
+      publicRegisterMemberSchema.parse({
+        full_name: 'Rahul Sharma',
+        phone: '+919876543210',
+        plan_id: '550e8400-e29b-41d4-a716-446655440000',
+        start_date: addDays(todayIst, 31),
+      })
+    );
+    const maxAllowed = publicRegisterMemberSchema.parse({
+      full_name: 'Rahul Sharma',
+      phone: '+919876543210',
+      plan_id: '550e8400-e29b-41d4-a716-446655440000',
+      start_date: addDays(todayIst, 30),
+    });
+    assert.equal(maxAllowed.start_date, addDays(todayIst, 30));
   });
 
   it('normalizes and validates UTR reference numbers', () => {

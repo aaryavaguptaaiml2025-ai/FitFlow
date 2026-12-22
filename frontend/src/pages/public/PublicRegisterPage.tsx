@@ -4,11 +4,12 @@ import { AlertCircle, MapPin, Phone, CalendarCheck, ArrowRight } from 'lucide-re
 import { apiRequest } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import {
+  addDaysISO,
   calculatePreviewEndDate,
   formatCurrency,
   formatDate,
   formatPlanDuration,
-  todayISO,
+  todayIST,
 } from '../../lib/format';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { PageTransition } from '../../components/ui/Motion';
@@ -36,10 +37,13 @@ export function PublicRegisterPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
+  const minStartDate = todayIST();
+  const maxStartDate = addDaysISO(minStartDate, 30);
+
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [planId, setPlanId] = useState('');
-  const [startDate, setStartDate] = useState(todayISO());
+  const [startDate, setStartDate] = useState(minStartDate);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -79,6 +83,14 @@ export function PublicRegisterPage() {
     );
   }
 
+  const startDateError = !startDate
+    ? 'Select a start date.'
+    : startDate < minStartDate
+      ? 'Start date cannot be before today (IST).'
+      : startDate > maxStartDate
+        ? 'Start date cannot be more than 30 days from today.'
+        : '';
+
   const selectedPlan = data.plans.find((p) => p.id === planId);
   const previewExpiry = selectedPlan
     ? calculatePreviewEndDate(
@@ -91,7 +103,7 @@ export function PublicRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slug) return;
+    if (!slug || startDateError) return;
     setFormError('');
     setSubmitting(true);
     try {
@@ -229,10 +241,19 @@ export function PublicRegisterPage() {
                   id="start_date"
                   type="date"
                   required
+                  min={minStartDate}
+                  max={maxStartDate}
                   className="input-field"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                 />
+                {startDateError ? (
+                  <p className="mt-1 text-xs font-medium text-[#DC2626]">{startDateError}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-[#68756B]">
+                    Allowed: today ({formatDate(minStartDate)}) up to {formatDate(maxStartDate)}.
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] px-4 py-3">
@@ -255,7 +276,11 @@ export function PublicRegisterPage() {
                 )}
               </div>
 
-              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+              <button
+                type="submit"
+                disabled={submitting || Boolean(startDateError)}
+                className="btn-primary w-full py-3"
+              >
                 {submitting ? 'Registering...' : 'Continue to UPI Payment'}
                 <ArrowRight className="h-4 w-4 text-[#A6D957]" />
               </button>
