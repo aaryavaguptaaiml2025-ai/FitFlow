@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
+import { Analytics } from '@vercel/analytics/react';
 import { Clock, AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
@@ -208,6 +209,7 @@ export function App() {
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>
+      <Analytics />
     </MotionConfig>
   );
 }
