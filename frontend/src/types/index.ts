@@ -268,8 +268,84 @@ export interface AccessLogsResponse {
     denied_today: number;
     expired_attempts_today: number;
     payment_pending_attempts_today: number;
+    exits_today?: number;
+    currently_inside_estimate?: number;
     exit_tracking_enabled: boolean;
     as_of_date: string;
   };
+  peak_hours?: Array<{
+    hour: number;
+    label: string;
+    count: number;
+  }>;
   logs: AccessLogRecord[];
+}
+
+export interface MemberDashboardPayment {
+  id: string;
+  amount: number;
+  status: PaymentStatus;
+  payment_method: PaymentMethod;
+  utr_number: string | null;
+  submission_token: string;
+  submitted_at: string | null;
+  verified_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+  plan_name: string;
+}
+
+export interface MemberDashboardCheckin {
+  id: string;
+  result: 'granted' | 'denied';
+  reason: string;
+  message: string;
+  created_at: string;
+}
+
+export interface MemberDashboardResponse {
+  gym: {
+    id: string;
+    name: string;
+    slug: string;
+    phone: string | null;
+    address: string | null;
+  } | null;
+  member: {
+    id: string;
+    member_code: string;
+    full_name: string;
+    phone: string;
+    email: string | null;
+    current_status: MemberStatus;
+    is_active: boolean;
+    photo_url?: string | null;
+    created_at: string | null;
+  };
+  membership: {
+    id: string;
+    plan_name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    payment_status: string;
+  } | null;
+  open_payment: MemberDashboardPayment | null;
+  payments: MemberDashboardPayment[];
+  plans: Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    plan_type: PlanType;
+    duration_months: number | null;
+    duration_days: number | null;
+    price: number;
+  }>;
+  attendance?: {
+    month_checkins: number;
+    current_streak: number;
+    total_checkins_60d: number;
+    last_checkin_at: string | null;
+  };
+  recent_checkins: MemberDashboardCheckin[];
 }

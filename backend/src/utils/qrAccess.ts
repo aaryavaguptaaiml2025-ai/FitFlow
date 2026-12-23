@@ -27,6 +27,7 @@ export type AccessDenialReason =
 
 const REASON_MESSAGES: Record<string, string> = {
   ok: 'Access granted. Welcome to the gym!',
+  exit_ok: 'Exit recorded. See you next workout!',
   invalid_token: 'Invalid QR code. Please ask the member to refresh their FitFlow pass.',
   expired_token: 'QR code expired. Please generate a new QR code and scan again.',
   already_redeemed: 'QR code has already been used. Screenshot or reused passes are not allowed.',

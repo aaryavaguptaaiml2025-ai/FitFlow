@@ -15,7 +15,17 @@ import {
   ExternalLink,
   Check,
   Download,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
 import { apiRequest } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
@@ -217,10 +227,13 @@ export function AccessControlPage() {
         />
       </div>
 
-      <p className="text-xs text-[#68756B]">
-        Note: Entry scans are logged accurately per IST day. Live &ldquo;currently inside&rdquo; occupancy
-        is intentionally omitted until exit scanning is enabled.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68756B]">
+        <p>
+          {stats?.exit_tracking_enabled
+            ? `Exit tracking active • ${stats.exits_today ?? 0} exits today • ~${stats.currently_inside_estimate ?? 0} currently inside`
+            : 'Entry scans are logged per IST day. Switch a terminal to Exit mode (after running Migration 007) to track live occupancy.'}
+        </p>
+      </div>
 
       {/* Member Access Portal QR */}
       <div className="card flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center">
@@ -244,7 +257,7 @@ export function AccessControlPage() {
             </h2>
             <p className="mt-1 max-w-md text-xs leading-relaxed text-[#68756B]">
               Print or display this QR at reception. Members scan it with their phone camera to open
-              their rotating 30-second entry pass.
+              their rotating 30-second entry pass, profile, and payments.
             </p>
             <p className="mt-2 truncate font-mono text-[11px] text-[#68756B]">{memberAccessUrl}</p>
           </div>
@@ -270,6 +283,53 @@ export function AccessControlPage() {
           </button>
         </div>
       </div>
+
+      {/* Peak-Hour Analytics (Last 30 Days) */}
+      {(logsData?.peak_hours ?? []).length > 0 && (
+        <div className="card p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#17251D]">
+                <BarChart3 className="h-4 w-4 text-[#65A30D]" />
+                Peak Hours (Last 30 Days)
+              </h2>
+              <p className="text-xs text-[#68756B]">
+                Successful member entry scans by hour (IST, 5 AM – 10 PM)
+              </p>
+            </div>
+          </div>
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={logsData?.peak_hours ?? []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE3" vertical={false} />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: '#68756B' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: '#68756B' }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={28}
+                />
+                <Tooltip
+                  formatter={(value: number) => [`${value} entries`, 'Check-ins']}
+                  contentStyle={{
+                    borderRadius: 12,
+                    border: '1px solid #E5EBE3',
+                    fontSize: 12,
+                    color: '#17251D',
+                  }}
+                />
+                <Bar dataKey="count" fill="#89C734" radius={[6, 6, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {/* Paired Scanner Terminals */}
       <div className="card p-5">

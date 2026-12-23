@@ -134,6 +134,7 @@ export function buildWhatsAppReminderUrl(params: {
   gymName: string;
   endDate?: string | null;
   status: 'expiring_soon' | 'expired' | string;
+  portalUrl?: string | null;
 }): string | null {
   const waPhone = formatWhatsAppPhone(params.phone);
   if (!waPhone) return null;
@@ -142,7 +143,7 @@ export function buildWhatsAppReminderUrl(params: {
   const gymLabel = params.gymName.trim() || 'our gym';
   const name = params.memberName.trim() || 'there';
 
-  const message =
+  let message =
     params.status === 'expired'
       ? formattedDate
         ? `Hi ${name}, your membership at ${gymLabel} expired on ${formattedDate}. Please renew your plan to continue your workouts!`
@@ -150,6 +151,27 @@ export function buildWhatsAppReminderUrl(params: {
       : formattedDate
         ? `Hi ${name}, your membership at ${gymLabel} is expiring on ${formattedDate}. Please renew soon to avoid any break in your workouts!`
         : `Hi ${name}, your membership at ${gymLabel} is expiring soon. Please renew soon to avoid any break in your workouts!`;
+
+  if (params.portalUrl) {
+    message += `\n\nRenew & open your QR pass here: ${params.portalUrl}`;
+  }
+
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildWhatsAppAccessPassUrl(params: {
+  phone: string;
+  memberName: string;
+  memberCode: string;
+  gymName: string;
+  portalUrl: string;
+}): string | null {
+  const waPhone = formatWhatsAppPhone(params.phone);
+  if (!waPhone) return null;
+
+  const name = params.memberName.trim() || 'there';
+  const gymLabel = params.gymName.trim() || 'our gym';
+  const message = `Hi ${name}! Welcome to ${gymLabel}. Your Member ID is ${params.memberCode}.\n\nOpen your live QR entry pass, profile & payments anytime here: ${params.portalUrl}`;
 
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
 }

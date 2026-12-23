@@ -261,6 +261,9 @@ export function OverviewPage() {
                       gymName: gym?.name || 'our gym',
                       endDate: item.end_date,
                       status: 'expiring_soon',
+                      portalUrl: gym?.slug
+                        ? `${window.location.origin}/access/${gym.slug}?code=${encodeURIComponent(item.members.member_code)}`
+                        : null,
                     })
                   : null;
                 return (

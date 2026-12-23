@@ -88,7 +88,13 @@ export function AccessTerminalPage() {
   const [serverOnline, setServerOnline] = useState(true);
   const [scanResult, setScanResult] = useState<AccessVerifyResponse | null>(null);
   const [recentLogs, setRecentLogs] = useState<AccessLogRecord[]>([]);
+  const [scanMode, setScanMode] = useState<'entry' | 'exit'>('entry');
+  const scanModeRef = useRef<'entry' | 'exit'>('entry');
   const [activeDeviceName, setActiveDeviceName] = useState<string>(device?.deviceName || 'Reception Terminal');
+
+  useEffect(() => {
+    scanModeRef.current = scanMode;
+  }, [scanMode]);
 
   const deviceHeaders = useCallback(
     (target: PairedDevice) => ({
@@ -166,7 +172,7 @@ export function AccessTerminalPage() {
           method: 'POST',
           auth: false,
           headers: deviceHeaders(target),
-          body: { token: rawToken },
+          body: { token: rawToken, scan_type: scanModeRef.current },
         });
         setServerOnline(true);
         setScanResult(res);
@@ -459,7 +465,33 @@ export function AccessTerminalPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Entry / Exit Mode Toggle */}
+          <div className="inline-flex rounded-full border border-white/15 bg-[#0F1A14] p-0.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setScanMode('entry')}
+              className={`rounded-full px-3 py-1 transition ${
+                scanMode === 'entry'
+                  ? 'bg-[#A6D957] text-[#17251D]'
+                  : 'text-white/60 hover:text-white'
+              }`}
+            >
+              Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setScanMode('exit')}
+              className={`rounded-full px-3 py-1 transition ${
+                scanMode === 'exit'
+                  ? 'bg-sky-400 text-[#0F1A14]'
+                  : 'text-white/60 hover:text-white'
+              }`}
+            >
+              Exit
+            </button>
+          </div>
+
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
               cameraState === 'live'

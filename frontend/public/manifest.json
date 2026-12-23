@@ -1,0 +1,19 @@
+{
+  "name": "fitflow — Gym Access & Payments",
+  "short_name": "fitflow",
+  "description": "Smart QR gym access pass, membership profile, and UPI fee renewals.",
+  "start_url": "/access",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#17251D",
+  "background_color": "#F4F7F2",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
