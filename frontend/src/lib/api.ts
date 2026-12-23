@@ -31,14 +31,18 @@ interface RequestOptions {
   body?: unknown;
   formData?: FormData;
   auth?: boolean;
+  headers?: Record<string, string>;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, formData, auth = true } = options;
+  const { method = 'GET', body, formData, auth = true, headers: customHeaders } = options;
   const headers: Record<string, string> = {};
 
   if (auth) {
     Object.assign(headers, await getAuthHeaders());
+  }
+  if (customHeaders) {
+    Object.assign(headers, customHeaders);
   }
 
   let fetchBody: BodyInit | undefined;

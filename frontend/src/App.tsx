@@ -21,8 +21,11 @@ import { PaymentsPage } from './pages/owner/PaymentsPage';
 import { PendingVerificationPage } from './pages/owner/PendingVerificationPage';
 import { ReportsPage } from './pages/owner/ReportsPage';
 import { SettingsPage } from './pages/owner/SettingsPage';
+import { AccessControlPage } from './pages/owner/AccessControlPage';
+import { AccessTerminalPage } from './pages/owner/AccessTerminalPage';
 import { PublicRegisterPage } from './pages/public/PublicRegisterPage';
 import { MemberPaymentPage } from './pages/public/MemberPaymentPage';
+import { MemberAccessPage } from './pages/public/MemberAccessPage';
 
 function GymActivationGate() {
   const { gym, refreshProfile, signOut } = useAuth();
@@ -123,6 +126,11 @@ export function App() {
               {/* Public Member Flows */}
               <Route path="/join/:slug" element={<PublicRegisterPage />} />
               <Route path="/pay/:token" element={<MemberPaymentPage />} />
+              <Route path="/access" element={<MemberAccessPage />} />
+              <Route path="/access/:slug" element={<MemberAccessPage />} />
+
+              {/* Full-Screen Device-Authenticated Reception Scanner */}
+              <Route path="/access-terminal" element={<AccessTerminalPage />} />
 
               {/* Owner & Super Admin Auth */}
               <Route path="/login" element={<LoginPage />} />
@@ -184,6 +192,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <PendingVerificationPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/access-control"
+                element={
+                  <ProtectedRoute>
+                    <AccessControlPage />
                   </ProtectedRoute>
                 }
               />

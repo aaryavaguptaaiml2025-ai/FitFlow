@@ -6,6 +6,7 @@ import {
   ClipboardList,
   CreditCard,
   ShieldCheck,
+  QrCode,
   BarChart3,
   Settings,
   LogOut,
@@ -33,6 +34,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       icon: ShieldCheck,
       badge: pendingVerificationCount,
     },
+    { to: '/access-control', label: 'QR Access', icon: QrCode },
     { to: '/reports', label: 'Reports', icon: BarChart3 },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

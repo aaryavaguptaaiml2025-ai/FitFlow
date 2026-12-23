@@ -35,6 +35,10 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().trim().min(10).optional()
   ),
+  ACCESS_SESSION_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(16, 'ACCESS_SESSION_SECRET must be at least 16 characters').optional()
+  ),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

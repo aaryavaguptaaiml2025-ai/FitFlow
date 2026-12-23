@@ -182,3 +182,94 @@ export interface DashboardOverview {
   recent_payments: PaymentRecord[];
   as_of_date: string;
 }
+
+export interface AccessSnapshot {
+  gym: { id: string; name: string; slug: string } | null;
+  member: {
+    id: string;
+    member_code: string;
+    full_name: string;
+    current_status: MemberStatus;
+    is_active: boolean;
+    photo_url?: string | null;
+  };
+  membership: {
+    id: string;
+    plan_name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    payment_status: string;
+  } | null;
+}
+
+export interface GeneratedAccessQr extends AccessSnapshot {
+  token: string;
+  expires_at: string;
+  ttl_seconds: number;
+}
+
+export interface AccessVerifyResponse {
+  result: 'granted' | 'denied';
+  reason: string;
+  message: string;
+  log_id: string | null;
+  timestamp: string;
+  last_access_at: string | null;
+  member: {
+    id: string;
+    full_name: string;
+    member_code: string;
+    current_status: string;
+    photo_url?: string | null;
+  } | null;
+  membership: {
+    id: string;
+    plan_name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+    payment_status: string;
+  } | null;
+}
+
+export interface AccessDeviceRecord {
+  id: string;
+  device_name: string;
+  status: 'active' | 'revoked';
+  last_seen_at: string | null;
+  created_at: string;
+}
+
+export interface AccessLogRecord {
+  id: string;
+  member_id?: string | null;
+  device_id?: string | null;
+  result: 'granted' | 'denied';
+  reason: string;
+  message: string;
+  created_at: string;
+  member?: {
+    id: string;
+    full_name: string;
+    member_code: string;
+    phone?: string;
+  } | null;
+  device?: {
+    id: string;
+    device_name: string;
+  } | null;
+}
+
+export interface AccessLogsResponse {
+  stats: {
+    entries_today: number;
+    granted_today: number;
+    denied_today: number;
+    expired_attempts_today: number;
+    payment_pending_attempts_today: number;
+    exit_tracking_enabled: boolean;
+    as_of_date: string;
+  };
+  logs: AccessLogRecord[];
+}

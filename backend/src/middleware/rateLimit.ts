@@ -31,3 +31,27 @@ export const codeValidationLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many access code attempts. Please wait 15 minutes and try again.' },
 });
+
+export const memberAccessAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many member sign-in attempts. Please wait a few minutes.' },
+});
+
+export const qrGenerateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many QR refresh requests. Please wait a moment.' },
+});
+
+export const qrVerifyLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Scanner rate limit exceeded. Please pause briefly and retry.' },
+});

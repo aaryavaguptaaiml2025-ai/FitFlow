@@ -3,6 +3,7 @@ import { FITFLOW_THEME } from '../../styles/theme';
 interface FitFlowLogoProps {
   variant?: 'wordmark' | 'compact' | 'tagline';
   size?: 'sm' | 'md' | 'lg';
+  theme?: 'light' | 'dark';
   className?: string;
 }
 
@@ -15,24 +16,33 @@ const SIZE_MAP = {
 /**
  * Pure typography-first wordmark for fitflow:
  * Lowercase rounded geometric sans-serif in deep forest green (#17251D)
- * with a lime-green (#A6D957) accent on the dot of the letter "i".
+ * (or crisp white in dark mode) with a lime-green (#A6D957) accent on the dot of the letter "i".
  */
 export function FitFlowLogo({
   variant = 'wordmark',
   size = 'md',
+  theme = 'light',
   className = '',
 }: FitFlowLogoProps) {
   const s = SIZE_MAP[size];
+  const isDark = theme === 'dark';
 
   if (variant === 'compact') {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-xl border border-[#E5EBE3] bg-white font-display font-extrabold tracking-tighter text-[#17251D] shadow-sm select-none ${s.compactBox} ${className}`}
+        className={`inline-flex items-center justify-center rounded-xl border font-display font-extrabold tracking-tighter shadow-sm select-none ${
+          isDark
+            ? 'border-white/15 bg-[#17251D] text-white'
+            : 'border-[#E5EBE3] bg-white text-[#17251D]'
+        } ${s.compactBox} ${className}`}
         aria-label="fitflow"
       >
         <span>f</span>
         <span className="relative inline-block leading-none">
-          <span className="inline-block" style={{ color: FITFLOW_THEME.colors.primary }}>
+          <span
+            className="inline-block"
+            style={{ color: isDark ? '#FFFFFF' : FITFLOW_THEME.colors.primary }}
+          >
             ı
           </span>
           <span
@@ -52,7 +62,9 @@ export function FitFlowLogo({
   return (
     <span className={`inline-flex flex-col select-none ${className}`}>
       <span
-        className={`inline-flex items-baseline font-display font-extrabold tracking-[-0.04em] leading-none text-[#17251D] ${s.fontSize}`}
+        className={`inline-flex items-baseline font-display font-extrabold tracking-[-0.04em] leading-none ${
+          isDark ? 'text-white' : 'text-[#17251D]'
+        } ${s.fontSize}`}
         aria-label="fitflow"
       >
         <span>f</span>
@@ -68,7 +80,11 @@ export function FitFlowLogo({
         <span>tflow</span>
       </span>
       {variant === 'tagline' && (
-        <span className="mt-1 text-[11px] font-medium tracking-normal text-[#68756B]">
+        <span
+          className={`mt-1 text-[11px] font-medium tracking-normal ${
+            isDark ? 'text-white/60' : 'text-[#68756B]'
+          }`}
+        >
           {FITFLOW_THEME.brand.primaryTagline}
         </span>
       )}
