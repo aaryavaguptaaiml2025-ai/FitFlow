@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
 import {
   QrCode,
   MonitorCheck,
@@ -13,6 +14,7 @@ import {
   ShieldBan,
   ExternalLink,
   Check,
+  Download,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
@@ -113,6 +115,36 @@ export function AccessControlPage() {
   };
 
   const memberAccessUrl = `${window.location.origin}/access/${gym?.slug || ''}`;
+  const [portalQrDataUrl, setPortalQrDataUrl] = useState('');
+
+  useEffect(() => {
+    if (!gym?.slug) return;
+    let active = true;
+    QRCode.toDataURL(memberAccessUrl, {
+      width: 512,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#17251D', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (active) setPortalQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setPortalQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [gym?.slug, memberAccessUrl]);
+
+  const handleDownloadPortalQr = () => {
+    if (!portalQrDataUrl) return;
+    const a = document.createElement('a');
+    a.href = portalQrDataUrl;
+    a.download = `${gym?.slug || 'fitflow'}-member-access-qr.png`;
+    a.click();
+  };
+
   const stats = logsData?.stats;
 
   return (
@@ -189,6 +221,55 @@ export function AccessControlPage() {
         Note: Entry scans are logged accurately per IST day. Live &ldquo;currently inside&rdquo; occupancy
         is intentionally omitted until exit scanning is enabled.
       </p>
+
+      {/* Member Access Portal QR */}
+      <div className="card flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <div className="shrink-0 rounded-2xl border border-[#E5EBE3] bg-white p-2 shadow-sm">
+            {portalQrDataUrl ? (
+              <img
+                src={portalQrDataUrl}
+                alt="Member Access Portal QR"
+                className="h-28 w-28 rounded-lg"
+              />
+            ) : (
+              <div className="flex h-28 w-28 items-center justify-center text-xs text-[#68756B]">
+                Loading QR...
+              </div>
+            )}
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-[#17251D]">
+              Member Access Portal QR
+            </h2>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-[#68756B]">
+              Print or display this QR at reception. Members scan it with their phone camera to open
+              their rotating 30-second entry pass.
+            </p>
+            <p className="mt-2 truncate font-mono text-[11px] text-[#68756B]">{memberAccessUrl}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={memberAccessUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-secondary text-xs"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open Page
+          </a>
+          <button
+            type="button"
+            onClick={handleDownloadPortalQr}
+            disabled={!portalQrDataUrl}
+            className="btn-primary text-xs"
+          >
+            <Download className="h-3.5 w-3.5 text-[#A6D957]" />
+            Download PNG
+          </button>
+        </div>
+      </div>
 
       {/* Paired Scanner Terminals */}
       <div className="card p-5">
