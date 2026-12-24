@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 const RAW_API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || '';
 // All endpoint paths already start with /api, so strip trailing slashes and any accidental /api suffix.
 const API_BASE = RAW_API_BASE.replace(/\/+$/, '').replace(/\/api$/i, '');
+const DEFAULT_TIMEOUT_MS = 35_000;
 
 function buildApiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -32,10 +33,18 @@ interface RequestOptions {
   formData?: FormData;
   auth?: boolean;
   headers?: Record<string, string>;
+  timeoutMs?: number;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, formData, auth = true, headers: customHeaders } = options;
+  const {
+    method = 'GET',
+    body,
+    formData,
+    auth = true,
+    headers: customHeaders,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  } = options;
   const headers: Record<string, string> = {};
 
   if (auth) {
@@ -53,11 +62,31 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     fetchBody = JSON.stringify(body);
   }
 
-  const res = await fetch(buildApiUrl(path), {
-    method,
-    headers,
-    body: fetchBody,
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(buildApiUrl(path), {
+      method,
+      headers,
+      body: fetchBody,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError(
+        'The server is taking longer than expected to respond (it may be waking up). Please wait a few seconds and try again.',
+        504
+      );
+    }
+    throw new ApiError(
+      'Unable to reach the server. Please check your internet connection and try again.',
+      0
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   const contentType = res.headers.get('content-type') || '';
   let data: unknown = null;
@@ -74,7 +103,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const errMessage =
       data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
         ? data.error
-        : `Request failed with status ${res.status}`;
+        : res.status === 502 || res.status === 503
+          ? 'The server is waking up or temporarily unavailable. Please retry in a few seconds.'
+          : `Request failed with status ${res.status}`;
     const errDetails =
       data && typeof data === 'object' && 'details' in data ? data.details : undefined;
     throw new ApiError(errMessage, res.status, errDetails);

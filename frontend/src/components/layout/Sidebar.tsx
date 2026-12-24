@@ -146,7 +146,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="no-print hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{content}</aside>
+      <aside className="no-print hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-dvh">{content}</aside>
 
       <AnimatePresence>
         {open && (

@@ -9,14 +9,24 @@ import { AppLayout } from './components/layout/AppLayout';
 import { FitFlowLogo } from './components/brand/FitFlowLogo';
 import { Spinner } from './components/ui/Spinner';
 import { StatusBadge } from './components/ui/Badge';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { SMART_ACCESS_ENABLED } from './lib/features';
 import { lazyWithReload } from './lib/lazyWithReload';
 
 const LandingPage = lazyWithReload(() =>
   import('./pages/public/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
+const LegalPage = lazyWithReload(() =>
+  import('./pages/public/LegalPage').then((m) => ({ default: m.LegalPage }))
+);
+const NotFoundPage = lazyWithReload(() =>
+  import('./pages/public/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 const LoginPage = lazyWithReload(() =>
   import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const ResetPasswordPage = lazyWithReload(() =>
+  import('./pages/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
 );
 const RegisterOwnerPage = lazyWithReload(() =>
   import('./pages/auth/RegisterOwnerPage').then((m) => ({ default: m.RegisterOwnerPage }))
@@ -68,7 +78,7 @@ const MemberAccessPage = lazyWithReload(() =>
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
+    <div className="flex min-h-dvh items-center justify-center bg-[#F4F7F2]">
       <Spinner label="Loading..." />
     </div>
   );
@@ -79,7 +89,7 @@ function GymActivationGate() {
   const isSuspended = gym?.status === 'suspended';
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2] p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-[#F4F7F2] p-4 pb-safe">
       <div className="card w-full max-w-md p-6 text-center sm:p-8">
         <div className="mb-5 flex justify-center">
           <FitFlowLogo variant="wordmark" size="md" />
@@ -90,7 +100,11 @@ function GymActivationGate() {
             isSuspended ? 'bg-red-100 text-[#DC2626]' : 'bg-amber-100 text-[#D97706]'
           }`}
         >
-          {isSuspended ? <AlertTriangle className="h-6 w-6" /> : <Clock className="h-6 w-6" />}
+          {isSuspended ? (
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          ) : (
+            <Clock className="h-6 w-6" aria-hidden="true" />
+          )}
         </div>
 
         <h1 className="mt-4 font-display text-xl font-bold text-[#17251D]">
@@ -110,10 +124,10 @@ function GymActivationGate() {
 
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
           <button type="button" onClick={() => void refreshProfile()} className="btn-secondary">
-            <RefreshCw className="h-4 w-4" /> Check Status
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Check Status
           </button>
           <button type="button" onClick={() => void signOut()} className="btn-primary">
-            <LogOut className="h-4 w-4" /> Sign Out
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Sign Out
           </button>
         </div>
       </div>
@@ -125,7 +139,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, gym, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
+      <div className="flex min-h-dvh items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Checking session..." />
       </div>
     );
@@ -146,7 +160,7 @@ function SuperAdminRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
+      <div className="flex min-h-dvh items-center justify-center bg-[#F4F7F2]">
         <Spinner label="Checking Super Admin session..." />
       </div>
     );
@@ -162,143 +176,150 @@ function SuperAdminRoute({ children }: { children: React.ReactNode }) {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-              {/* Public Commercial Landing Page */}
-              <Route path="/" element={<LandingPage />} />
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  {/* Public Commercial Landing Page & Legal */}
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+                  <Route path="/terms" element={<LegalPage doc="terms" />} />
+                  <Route path="/refund" element={<LegalPage doc="refund" />} />
 
-              {/* Public Member Flows */}
-              <Route path="/join/:slug" element={<PublicRegisterPage />} />
-              <Route path="/pay/:token" element={<MemberPaymentPage />} />
-                <Route
-                  path="/access"
-                  element={
-                    SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
-                  }
-                />
-                <Route
-                  path="/access/:slug"
-                  element={
-                    SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
-                  }
-                />
+                  {/* Public Member Flows */}
+                  <Route path="/join/:slug" element={<PublicRegisterPage />} />
+                  <Route path="/pay/:token" element={<MemberPaymentPage />} />
+                  <Route
+                    path="/access"
+                    element={
+                      SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
+                    }
+                  />
+                  <Route
+                    path="/access/:slug"
+                    element={
+                      SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
+                    }
+                  />
 
-                {/* Full-Screen Device-Authenticated Reception Scanner */}
-                <Route
-                  path="/access-terminal"
-                  element={
-                    SMART_ACCESS_ENABLED ? (
-                      <AccessTerminalPage />
-                    ) : (
-                      <Navigate to="/dashboard" replace />
-                    )
-                  }
-                />
+                  {/* Full-Screen Device-Authenticated Reception Scanner */}
+                  <Route
+                    path="/access-terminal"
+                    element={
+                      SMART_ACCESS_ENABLED ? (
+                        <AccessTerminalPage />
+                      ) : (
+                        <Navigate to="/dashboard" replace />
+                      )
+                    }
+                  />
 
-              {/* Owner & Super Admin Auth */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterOwnerPage />} />
+                  {/* Owner & Super Admin Auth */}
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/register" element={<RegisterOwnerPage />} />
 
-              {/* Platform Super Admin */}
-              <Route
-                path="/super-admin"
-                element={
-                  <SuperAdminRoute>
-                    <SuperAdminPage />
-                  </SuperAdminRoute>
-                }
-              />
+                  {/* Platform Super Admin */}
+                  <Route
+                    path="/super-admin"
+                    element={
+                      <SuperAdminRoute>
+                        <SuperAdminPage />
+                      </SuperAdminRoute>
+                    }
+                  />
 
-              {/* Protected Owner Dashboard */}
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <OverviewPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/members"
-                element={
-                  <ProtectedRoute>
-                    <MembersPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/members/:id"
-                element={
-                  <ProtectedRoute>
-                    <MemberProfilePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/plans"
-                element={
-                  <ProtectedRoute>
-                    <PlansPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/payments"
-                element={
-                  <ProtectedRoute>
-                    <PaymentsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/pending-verification"
-                element={
-                  <ProtectedRoute>
-                    <PendingVerificationPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/access-control"
-                element={
-                  SMART_ACCESS_ENABLED ? (
-                    <ProtectedRoute>
-                      <AccessControlPage />
-                    </ProtectedRoute>
-                  ) : (
-                    <Navigate to="/dashboard" replace />
-                  )
-                }
-              />
-              <Route
-                path="/reports"
-                element={
-                  <ProtectedRoute>
-                    <ReportsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/settings"
-                element={
-                  <ProtectedRoute>
-                    <SettingsPage />
-                  </ProtectedRoute>
-                }
-              />
+                  {/* Protected Owner Dashboard */}
+                  <Route
+                    path="/dashboard"
+                    element={
+                      <ProtectedRoute>
+                        <OverviewPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/members"
+                    element={
+                      <ProtectedRoute>
+                        <MembersPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/members/:id"
+                    element={
+                      <ProtectedRoute>
+                        <MemberProfilePage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/plans"
+                    element={
+                      <ProtectedRoute>
+                        <PlansPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/payments"
+                    element={
+                      <ProtectedRoute>
+                        <PaymentsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/pending-verification"
+                    element={
+                      <ProtectedRoute>
+                        <PendingVerificationPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/access-control"
+                    element={
+                      SMART_ACCESS_ENABLED ? (
+                        <ProtectedRoute>
+                          <AccessControlPage />
+                        </ProtectedRoute>
+                      ) : (
+                        <Navigate to="/dashboard" replace />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/reports"
+                    element={
+                      <ProtectedRoute>
+                        <ReportsPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/settings"
+                    element={
+                      <ProtectedRoute>
+                        <SettingsPage />
+                      </ProtectedRoute>
+                    }
+                  />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-      <Analytics />
-    </MotionConfig>
+                  {/* Real 404 Page */}
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+        <Analytics />
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }
 

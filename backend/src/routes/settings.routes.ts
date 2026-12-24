@@ -294,4 +294,92 @@ router.delete('/cover-photo', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/settings/account
+ * Permanently deletes the owner's gym, associated records (via DB cascade),
+ * uploaded branding/member/proof storage objects, and Supabase Auth account.
+ * Requires explicit confirmation matching the gym's slug.
+ */
+router.delete('/account', async (req, res, next) => {
+  try {
+    const gymId = req.authUser!.gymId!;
+    const ownerId = req.authUser!.id;
+    const confirmSlug = String(req.body?.confirm_slug || '').trim().toLowerCase();
+
+    const { data: gym, error: gymErr } = await supabaseAdmin
+      .from('gyms')
+      .select('id, slug')
+      .eq('id', gymId)
+      .single();
+
+    if (gymErr || !gym) {
+      throw new AppError('Gym account not found.', 404);
+    }
+
+    if (!confirmSlug || confirmSlug !== gym.slug.toLowerCase()) {
+      throw new AppError(
+        `Please type your exact gym URL slug ("${gym.slug}") to confirm permanent deletion.`,
+        400
+      );
+    }
+
+    // Best-effort cleanup of stored branding, member photos, and payment proofs scoped to gymId
+    const [{ data: settings }, { data: members }, { data: proofs }] = await Promise.all([
+      supabaseAdmin
+        .from('gym_settings')
+        .select('logo_path, cover_photo_path, upi_qr_path')
+        .eq('gym_id', gymId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('members')
+        .select('photo_path')
+        .eq('gym_id', gymId)
+        .not('photo_path', 'is', null),
+      supabaseAdmin
+        .from('payments')
+        .select('screenshot_path')
+        .eq('gym_id', gymId)
+        .not('screenshot_path', 'is', null),
+    ]);
+
+    const removals: Promise<unknown>[] = [];
+    if (settings?.logo_path) removals.push(removeStorageObject(BRANDING_BUCKET, settings.logo_path));
+    if (settings?.cover_photo_path) {
+      removals.push(removeStorageObject(BRANDING_BUCKET, settings.cover_photo_path));
+    }
+    if (settings?.upi_qr_path) {
+      removals.push(removeStorageObject('upi-qr-codes', settings.upi_qr_path));
+    }
+    for (const m of members ?? []) {
+      if (m.photo_path) removals.push(removeStorageObject('member-photos', m.photo_path));
+    }
+    for (const p of proofs ?? []) {
+      if (p.screenshot_path) removals.push(removeStorageObject('payment-proofs', p.screenshot_path));
+    }
+    await Promise.allSettled(removals);
+
+    // Delete gym (DB foreign keys cascade to settings, plans, members, memberships, payments, access logs/devices/tokens)
+    const { error: deleteGymErr } = await supabaseAdmin
+      .from('gyms')
+      .delete()
+      .eq('id', gymId);
+
+    if (deleteGymErr) throw mapPostgresError(deleteGymErr);
+
+    // Delete public user profile row & Supabase Auth account
+    await supabaseAdmin.from('users').delete().eq('id', ownerId);
+    const { error: authDelErr } = await supabaseAdmin.auth.admin.deleteUser(ownerId);
+    if (authDelErr) {
+      console.error('Auth user deletion warning after gym delete:', authDelErr.message);
+    }
+
+    res.json({
+      deleted: true,
+      message: 'Your gym account and associated data have been permanently deleted.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

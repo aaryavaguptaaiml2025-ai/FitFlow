@@ -39,6 +39,10 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().trim().min(16, 'ACCESS_SESSION_SECRET must be at least 16 characters').optional()
   ),
+  SENTRY_DSN: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().url('SENTRY_DSN must be a valid URL').optional()
+  ),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
@@ -59,6 +63,7 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): EnvConfig 
 
 export const env: EnvConfig = validateEnv();
 
+// Never allow wildcard '*' in CORS allowlist when credentials/auth headers are enabled.
 export const allowedOrigins: string[] = env.FRONTEND_URL.split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+  .filter((o) => Boolean(o) && o !== '*');

@@ -17,6 +17,8 @@ import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
 import {
   createMemberPhotoSignedUrl,
   imageUpload,
+  MEMBER_PHOTOS_BUCKET,
+  removeStorageObject,
   uploadMemberPhoto,
 } from '../services/storage.service.js';
 import { getTodayDateString, type PlanType } from '../utils/dates.js';
@@ -859,6 +861,10 @@ router.get('/logs', requireOwner, async (req, res, next) => {
       query = query.eq('result', resultFilter);
     }
     if (memberIdFilter) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(memberIdFilter)) {
+        throw new AppError('Invalid member filter ID.', 400);
+      }
       query = query.eq('member_id', memberIdFilter);
     }
 
@@ -970,6 +976,92 @@ router.post('/devices/:id/revoke', requireOwner, async (req, res, next) => {
     }
 
     res.json({ device });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/access/member/account
+ * Member-authenticated self-deletion/anonymization flow.
+ * Always deletes the member's photo and active QR tokens.
+ * If no paid/pending_verification payments exist, deletes the member row permanently.
+ * Otherwise anonymizes PII to preserve gym accounting integrity.
+ */
+router.delete('/member/account', requireMemberAccessSession, async (req, res, next) => {
+  try {
+    const { sub: memberId, gymId } = req.memberSession!;
+
+    const { data: member, error: memErr } = await supabaseAdmin
+      .from('members')
+      .select('id, photo_path')
+      .eq('id', memberId)
+      .eq('gym_id', gymId)
+      .maybeSingle();
+
+    if (memErr) throw mapPostgresError(memErr);
+    if (!member) {
+      throw new AppError('Member record not found.', 404);
+    }
+
+    // Remove profile photo & invalidate any outstanding QR tokens
+    if (member.photo_path) {
+      await removeStorageObject(MEMBER_PHOTOS_BUCKET, member.photo_path);
+    }
+    await supabaseAdmin
+      .from('access_qr_tokens')
+      .delete()
+      .eq('member_id', memberId)
+      .eq('gym_id', gymId);
+
+    const { count: protectedCount, error: payCountErr } = await supabaseAdmin
+      .from('payments')
+      .select('id', { count: 'exact', head: true })
+      .eq('member_id', memberId)
+      .eq('gym_id', gymId)
+      .in('status', ['paid', 'pending_verification']);
+
+    if (payCountErr) throw mapPostgresError(payCountErr);
+
+    if ((protectedCount ?? 0) === 0) {
+      const { error: delErr } = await supabaseAdmin
+        .from('members')
+        .delete()
+        .eq('id', memberId)
+        .eq('gym_id', gymId);
+      if (delErr) throw mapPostgresError(delErr);
+
+      res.json({
+        deleted: true,
+        anonymized: false,
+        message: 'Your member profile, photo, and access tokens have been permanently deleted.',
+      });
+      return;
+    }
+
+    // Retain financial ledger rows required for accounting while removing personal identity
+    const { error: anonErr } = await supabaseAdmin
+      .from('members')
+      .update({
+        full_name: 'Deleted Member',
+        phone: '0000000000',
+        email: null,
+        notes: null,
+        photo_path: null,
+        is_active: false,
+        current_status: 'suspended',
+      })
+      .eq('id', memberId)
+      .eq('gym_id', gymId);
+
+    if (anonErr) throw mapPostgresError(anonErr);
+
+    res.json({
+      deleted: true,
+      anonymized: true,
+      message:
+        'Your personal details, photo, and QR tokens have been deleted. Payment ledger records are anonymized for accounting compliance.',
+    });
   } catch (err) {
     next(err);
   }

@@ -17,6 +17,7 @@ interface AuthContextValue {
   refreshPendingCount: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -166,6 +167,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfileError(null);
   };
 
+  const requestPasswordReset = async (email: string) => {
+    if (!supabase) {
+      throw new Error('Supabase environment variables are not configured.');
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -181,6 +194,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshPendingCount,
         signIn,
         signOut,
+        requestPasswordReset,
       }}
     >
       {children}

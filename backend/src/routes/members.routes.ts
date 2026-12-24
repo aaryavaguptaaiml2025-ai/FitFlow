@@ -380,7 +380,7 @@ router.post('/', async (req, res, next) => {
       .single();
 
     if (msErr || !membership) {
-      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      await supabaseAdmin.from('members').delete().eq('id', member.id).eq('gym_id', gymId);
       throw mapPostgresError(msErr);
     }
 
@@ -403,7 +403,7 @@ router.post('/', async (req, res, next) => {
       .single();
 
     if (payErr || !payment) {
-      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      await supabaseAdmin.from('members').delete().eq('id', member.id).eq('gym_id', gymId);
       throw mapPostgresError(payErr);
     }
 

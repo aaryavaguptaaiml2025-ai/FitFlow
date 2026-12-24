@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircle, MapPin, Phone, CalendarCheck, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
@@ -47,6 +47,7 @@ export function PublicRegisterPage() {
   const [phone, setPhone] = useState('');
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState(minStartDate);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -94,7 +95,7 @@ export function PublicRegisterPage() {
         ? 'Start date cannot be more than 30 days from today.'
         : '';
   const phoneError = getIndianMobileError(phone);
-  const canSubmit = !submitting && !startDateError && isValidIndianMobile(phone);
+  const canSubmit = !submitting && !startDateError && isValidIndianMobile(phone) && acceptedLegal;
 
   const selectedPlan = data.plans.find((p) => p.id === planId);
   const previewExpiry = selectedPlan
@@ -303,13 +304,44 @@ export function PublicRegisterPage() {
                 )}
               </div>
 
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2]/70 p-3 text-xs leading-relaxed text-[#46544B]">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedLegal}
+                  onChange={(e) => setAcceptedLegal(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#CFD9CC] accent-[#17251D]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-[#17251D] underline underline-offset-2"
+                  >
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-[#17251D] underline underline-offset-2"
+                  >
+                    Terms &amp; Conditions
+                  </Link>{' '}
+                  for gym registration and UPI fee verification.
+                </span>
+              </label>
+
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="btn-primary w-full py-3"
+                className="btn-primary w-full"
               >
                 {submitting ? 'Registering...' : 'Continue to UPI Payment'}
-                <ArrowRight className="h-4 w-4 text-[#A6D957]" />
+                <ArrowRight className="h-4 w-4 text-[#A6D957]" aria-hidden="true" />
               </button>
 
               <p className="text-center text-xs text-[#68756B]">

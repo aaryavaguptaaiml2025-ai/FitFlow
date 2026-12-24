@@ -37,6 +37,7 @@ export function RegisterOwnerPage() {
     slug: string;
     status: string;
   } | null>(null);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   function slugify(v: string) {
@@ -294,7 +295,7 @@ export function RegisterOwnerPage() {
                   id="gym_slug"
                   required
                   pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                  className="w-full rounded-r-xl bg-white px-2.5 py-2.5 text-sm text-[#17251D]"
+                  className="min-h-[44px] w-full rounded-r-xl bg-white px-2.5 py-2.5 text-base text-[#17251D] sm:min-h-[40px] sm:text-sm"
                   placeholder="ironcore-fitness"
                   value={form.gym_slug}
                   onChange={(e) =>
@@ -354,7 +355,51 @@ export function RegisterOwnerPage() {
               </div>
             </div>
 
-            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E5EBE3] bg-[#F4F7F2]/70 p-3 text-xs leading-relaxed text-[#46544B]">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedLegal}
+                onChange={(e) => setAcceptedLegal(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#CFD9CC] accent-[#17251D]"
+              />
+              <span>
+                I agree to the{' '}
+                <Link
+                  to="/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#17251D] underline underline-offset-2"
+                >
+                  Terms &amp; Conditions
+                </Link>
+                ,{' '}
+                <Link
+                  to="/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#17251D] underline underline-offset-2"
+                >
+                  Privacy Policy
+                </Link>
+                , and{' '}
+                <Link
+                  to="/refund"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[#17251D] underline underline-offset-2"
+                >
+                  Refund Policy
+                </Link>
+                .
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={submitting || !acceptedLegal}
+              className="btn-primary w-full"
+            >
               {submitting ? 'Submitting registration...' : 'Register Gym Account'}
             </button>
           </form>

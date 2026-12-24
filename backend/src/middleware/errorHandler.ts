@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
+import { captureBackendException } from '../utils/logger.js';
 
 interface HttpSyntaxError extends SyntaxError {
   status?: number;
@@ -23,7 +24,7 @@ export function notFoundHandler(_req: Request, res: Response): void {
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void {
@@ -58,11 +59,20 @@ export function errorHandler(
     return;
   }
 
+  if (err instanceof Error && (err as { type?: string }).type === 'entity.too.large') {
+    res.status(413).json({ error: 'Request payload is too large.' });
+    return;
+  }
+
   if (err instanceof Error && err.message === 'Origin not allowed by CORS') {
     res.status(403).json({ error: err.message });
     return;
   }
 
-  console.error('Unhandled API error:', err instanceof Error ? err.stack || err.message : err);
+  captureBackendException(err, {
+    method: req.method,
+    path: req.originalUrl.split('?')[0] || req.path,
+    status: 500,
+  });
   res.status(500).json({ error: 'Internal server error. Please try again.' });
 }

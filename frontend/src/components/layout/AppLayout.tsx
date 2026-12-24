@@ -10,11 +10,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { gym, pendingVerificationCount } = useAuth();
 
   return (
-    <div className="flex min-h-screen bg-[#F4F7F2]">
+    <div className="flex min-h-dvh bg-[#F4F7F2]">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E5EBE3] bg-white/90 px-4 backdrop-blur-md sm:px-6">
+        <header className="no-print pt-safe sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-[#E5EBE3] bg-white/90 px-3 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"

@@ -19,7 +19,7 @@ import { PageTransition } from '../../components/ui/Motion';
 import type { Gym, GymSettings } from '../../types';
 
 export function SettingsPage() {
-  const { gym, settings, refreshProfile } = useAuth();
+  const { gym, settings, refreshProfile, signOut } = useAuth();
   const { notify } = useToast();
   const [form, setForm] = useState({
     gym_name: '',
@@ -37,6 +37,8 @@ export function SettingsPage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState('');
   const [regQrDataUrl, setRegQrDataUrl] = useState<string>('');
+  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const registrationUrl = gym?.slug ? `${window.location.origin}/join/${gym.slug}` : '';
 
@@ -538,6 +540,75 @@ export function SettingsPage() {
             </div>
           </div>
         </div>
+
+        {/* Danger Zone: Permanent Account & Data Deletion */}
+        <section
+          aria-labelledby="danger-zone-heading"
+          className="no-print card border-red-200 bg-red-50/40 p-5 sm:p-6"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h2
+                id="danger-zone-heading"
+                className="font-display text-sm font-bold text-[#991B1B]"
+              >
+                Delete Gym Account &amp; Data
+              </h2>
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#7F1D1D]">
+                Permanently deletes your gym profile, plans, members, payment history, access logs,
+                uploaded photos/QR codes, and login account. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <label className="label-text !text-[#991B1B]" htmlFor="confirm-delete-slug">
+                Type <code>{gym?.slug || 'your-gym-slug'}</code> to confirm
+              </label>
+              <input
+                id="confirm-delete-slug"
+                type="text"
+                autoComplete="off"
+                className="input-field border-red-200 bg-white focus:border-[#DC2626] focus:ring-red-200"
+                placeholder={gym?.slug || 'gym-slug'}
+                value={deleteConfirmSlug}
+                onChange={(e) => setDeleteConfirmSlug(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={
+                deletingAccount ||
+                !gym?.slug ||
+                deleteConfirmSlug.trim().toLowerCase() !== gym.slug.toLowerCase()
+              }
+              onClick={async () => {
+                if (!gym?.slug) return;
+                setDeletingAccount(true);
+                try {
+                  await apiRequest('/api/settings/account', {
+                    method: 'DELETE',
+                    body: { confirm_slug: deleteConfirmSlug.trim() },
+                  });
+                  notify('Gym account permanently deleted.');
+                  await signOut();
+                } catch (err) {
+                  notify(
+                    err instanceof Error ? err.message : 'Failed to delete gym account.',
+                    'error'
+                  );
+                } finally {
+                  setDeletingAccount(false);
+                }
+              }}
+              className="btn-danger shrink-0"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {deletingAccount ? 'Deleting...' : 'Delete Gym Permanently'}
+            </button>
+          </div>
+        </section>
       </div>
     </PageTransition>
   );

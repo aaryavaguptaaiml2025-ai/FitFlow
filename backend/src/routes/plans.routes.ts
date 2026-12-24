@@ -141,13 +141,17 @@ router.delete('/:id', async (req, res, next) => {
       return;
     }
 
-    const { error } = await supabaseAdmin
+    const { data: deletedRows, error } = await supabaseAdmin
       .from('membership_plans')
       .delete()
       .eq('id', id)
-      .eq('gym_id', gymId);
+      .eq('gym_id', gymId)
+      .select('id');
 
     if (error) throw mapPostgresError(error);
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new AppError('Membership plan not found.', 404);
+    }
     res.json({ deleted: true, message: 'Membership plan deleted.' });
   } catch (err) {
     next(err);

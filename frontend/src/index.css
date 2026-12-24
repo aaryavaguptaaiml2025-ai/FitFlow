@@ -18,9 +18,11 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: hidden;
   }
 
   body {
+    overflow-x: hidden;
     background-color: var(--color-background);
     color: var(--color-text);
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
@@ -40,27 +42,33 @@
   textarea {
     @apply outline-none;
   }
+
+  :focus-visible {
+    outline: 2px solid #A6D957;
+    outline-offset: 2px;
+  }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#17251D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#22362B] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#17251D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#22362B] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[40px];
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#A6D957] px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:bg-[#99CE48] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#A6D957] px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:bg-[#99CE48] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[40px];
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[#E5EBE3] bg-white px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:border-[#CFD9CC] hover:bg-[#F4F7F2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#E5EBE3] bg-white px-4 py-2.5 text-sm font-semibold text-[#17251D] shadow-sm transition duration-150 hover:border-[#CFD9CC] hover:bg-[#F4F7F2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[40px];
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#B91C1C] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-150 hover:bg-[#B91C1C] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[40px];
   }
 
+  /* 16px on mobile prevents iOS Safari auto-zoom on input focus */
   .input-field {
-    @apply w-full rounded-xl border border-[#E5EBE3] bg-white px-3.5 py-2.5 text-sm text-[#17251D] placeholder:text-[#68756B]/70 transition focus:border-[#17251D] focus:ring-2 focus:ring-[#A6D957]/40 disabled:bg-[#F4F7F2] disabled:text-[#68756B];
+    @apply min-h-[44px] w-full rounded-xl border border-[#E5EBE3] bg-white px-3.5 py-2.5 text-base text-[#17251D] placeholder:text-[#68756B]/70 transition focus:border-[#17251D] focus:ring-2 focus:ring-[#A6D957]/40 disabled:bg-[#F4F7F2] disabled:text-[#68756B] sm:min-h-[40px] sm:text-sm;
   }
 
   .label-text {
@@ -72,7 +80,15 @@
   }
 
   .page-header-accent {
-    @apply flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-white via-brand-50/70 to-tone-green-bg px-5 py-4 shadow-card;
+    @apply flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200/70 bg-gradient-to-r from-white via-brand-50/70 to-tone-green-bg px-4 py-3.5 shadow-card sm:px-5 sm:py-4;
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 

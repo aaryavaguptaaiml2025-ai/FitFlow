@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { publicWriteLimiter } from '../middleware/rateLimit.js';
+import { publicReadLimiter, publicWriteLimiter } from '../middleware/rateLimit.js';
 import { createSupabaseRenewalRepo } from '../services/renewal.service.js';
 import { imageUpload, uploadMemberPhoto, uploadPaymentProof } from '../services/storage.service.js';
 import { calculateMembershipEndDate, type PlanType } from '../utils/dates.js';
@@ -254,7 +254,7 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
       .single();
 
     if (msErr || !membership) {
-      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      await supabaseAdmin.from('members').delete().eq('id', member.id).eq('gym_id', gym.id);
       throw mapPostgresError(msErr);
     }
 
@@ -273,7 +273,7 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
       .single();
 
     if (payErr || !payment) {
-      await supabaseAdmin.from('members').delete().eq('id', member.id);
+      await supabaseAdmin.from('members').delete().eq('id', member.id).eq('gym_id', gym.id);
       throw mapPostgresError(payErr);
     }
 
@@ -300,7 +300,7 @@ router.post('/gyms/:slug/register', publicWriteLimiter, async (req, res, next) =
  * Member views their own registration confirmation, UPI QR code, and payment verification status.
  * Uses unguessable opaque submission_token — never exposes other members' data.
  */
-router.get('/payments/:token', async (req, res, next) => {
+router.get('/payments/:token', publicReadLimiter, async (req, res, next) => {
   try {
     const token = String(req.params.token || '').trim();
     if (!token || token.length < 16) {
@@ -433,6 +433,7 @@ router.post(
           rejection_reason: null,
         })
         .eq('id', payment.id)
+        .eq('gym_id', payment.gym_id)
         .select('id, amount, status, utr_number, submitted_at')
         .single();
 
