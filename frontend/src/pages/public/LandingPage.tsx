@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import {
   motion,
   AnimatePresence,
-  useScroll,
-  useSpring,
   useTransform,
   useMotionValue,
+  useSpring,
   useReducedMotion,
 } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import {
   ArrowRight,
   QrCode,
@@ -26,6 +28,8 @@ import {
 } from 'lucide-react';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { useAuth } from '../../context/AuthContext';
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const FEATURES = [
   {
@@ -170,7 +174,6 @@ interface TiltCardProps {
   children: React.ReactNode;
   className?: string;
   dark?: boolean;
-  delay?: number;
   maxTilt?: number;
 }
 
@@ -178,7 +181,6 @@ function TiltCard({
   children,
   className = '',
   dark = false,
-  delay = 0,
   maxTilt = 5,
 }: TiltCardProps) {
   const reduced = useReducedMotion();
@@ -216,10 +218,6 @@ function TiltCard({
   return (
     <motion.div
       ref={ref}
-      initial={reduced ? false : { opacity: 0, y: 20, scale: 0.98 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: 0.48, delay, ease: [0.22, 1, 0.36, 1] }}
       style={
         reduced
           ? undefined
@@ -257,60 +255,277 @@ export function LandingPage() {
   const [previewTab, setPreviewTab] = useState<'overview' | 'verify' | 'qr'>('overview');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const heroPreviewRef = useRef<HTMLDivElement>(null);
-  const stepsRef = useRef<HTMLDivElement>(null);
-
-  const { scrollY, scrollYProgress } = useScroll();
-  const progressScaleX = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
-    restDelta: 0.001,
-  });
-
-  // Subtle ambient parallax for hero glow orbs
-  const glowY = useTransform(scrollY, [0, 700], [0, 110]);
-  const glowScale = useTransform(scrollY, [0, 700], [1, 1.15]);
-
-  // Balanced 3D straighten effect for the hero workspace preview as you scroll
-  const { scrollYProgress: previewProgress } = useScroll({
-    target: heroPreviewRef,
-    offset: ['start end', 'center center'],
-  });
-  const previewRotateX = useSpring(
-    useTransform(previewProgress, [0, 1], [11, 0]),
-    { stiffness: 140, damping: 24 }
-  );
-  const previewScale = useSpring(
-    useTransform(previewProgress, [0, 1], [0.95, 1]),
-    { stiffness: 140, damping: 24 }
-  );
-  const previewY = useSpring(
-    useTransform(previewProgress, [0, 1], [24, 0]),
-    { stiffness: 140, damping: 24 }
-  );
-  const leftBadgeY = useTransform(previewProgress, [0, 1], [26, -6]);
-  const rightBadgeY = useTransform(previewProgress, [0, 1], [-14, 10]);
-
-  // Scroll-drawn glowing lime timeline inside the dark How It Works section
-  const { scrollYProgress: stepsProgress } = useScroll({
-    target: stepsRef,
-    offset: ['start 85%', 'end 55%'],
-  });
-  const timelineScaleX = useSpring(stepsProgress, {
-    stiffness: 120,
-    damping: 26,
-  });
-
+  const pageRef = useRef<HTMLDivElement>(null);
   const dashboardHref = user?.role === 'super_admin' ? '/super-admin' : '/dashboard';
 
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      // Top lime scroll progress rail (respects reduced motion cleanly)
+      gsap.fromTo(
+        '.gsap-progress-rail',
+        { scaleX: 0 },
+        {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: pageRef.current,
+            start: 'top top',
+            end: 'bottom bottom',
+            scrub: 0.25,
+          },
+        }
+      );
+
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        // 1. Crisp hero copy entrance
+        gsap.from('.gsap-hero-item', {
+          y: 22,
+          opacity: 0,
+          duration: 0.72,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+
+        gsap.fromTo(
+          '.gsap-paperwork-line',
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            duration: 0.65,
+            delay: 0.35,
+            ease: 'power3.out',
+          }
+        );
+
+        // 2. Ambient hero parallax glow orbs
+        gsap.to('.gsap-hero-orb-1', {
+          y: 120,
+          scale: 1.16,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '#hero-section',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+
+        gsap.to('.gsap-hero-orb-2', {
+          y: -80,
+          x: -24,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '#hero-section',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: true,
+          },
+        });
+
+        // 3. Desktop pinned & scrubbed 3D choreography
+        mm.add('(min-width: 1024px)', () => {
+          // Pinned Hero Workspace Preview: straightens from 3D tilt & scales up while badges peel apart
+          const heroTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: '#hero-preview-stage',
+              start: 'center center',
+              end: '+=55%',
+              pin: true,
+              scrub: 0.85,
+              anticipatePin: 1,
+            },
+          });
+
+          heroTl
+            .fromTo(
+              '.gsap-hero-preview',
+              { rotateX: 15, scale: 0.92, y: 20 },
+              { rotateX: 0, scale: 1.01, y: 0, ease: 'power2.out' },
+              0
+            )
+            .fromTo(
+              '.gsap-badge-left',
+              { x: -34, y: 40, opacity: 0.7 },
+              { x: 0, y: -12, opacity: 1, ease: 'power2.out' },
+              0
+            )
+            .fromTo(
+              '.gsap-badge-right',
+              { x: 34, y: -28, opacity: 0.7 },
+              { x: 0, y: 14, opacity: 1, ease: 'power2.out' },
+              0
+            );
+
+          // Scrubbed 3x2 Features grid cascade
+          gsap.fromTo(
+            '.gsap-feature-card',
+            { y: 44, rotateX: 9, opacity: 0, scale: 0.96 },
+            {
+              y: 0,
+              rotateX: 0,
+              opacity: 1,
+              scale: 1,
+              stagger: 0.08,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: '#features-grid',
+                start: 'top 86%',
+                end: 'center 52%',
+                scrub: 0.75,
+              },
+            }
+          );
+
+          // Pinned Dark "How It Works" 01 → 02 → 03 timeline storytelling sequence
+          const stepsTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: '#how-it-works-pin',
+              start: 'center center',
+              end: '+=120%',
+              pin: true,
+              scrub: 0.85,
+              anticipatePin: 1,
+            },
+          });
+
+          // Initial subtle dimmed resting state before scroll lights them up
+          gsap.set('.gsap-step-card', { opacity: 0.38, y: 24, scale: 0.96 });
+          gsap.set('.gsap-step-badge', { scale: 0.88, boxShadow: '0 0 0 rgba(166,217,87,0)' });
+          gsap.set('.gsap-timeline-fill', { scaleX: 0 });
+
+          stepsTl
+            // Step 01 lights up
+            .to(
+              '.gsap-step-card-0',
+              { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'power2.out' },
+              0
+            )
+            .to(
+              '.gsap-step-badge-0',
+              { scale: 1.06, boxShadow: '0 0 28px rgba(166,217,87,0.55)', duration: 0.4 },
+              0
+            )
+            // Timeline draws from 01 → 02
+            .to('.gsap-timeline-fill', { scaleX: 0.5, duration: 0.7, ease: 'none' }, 0.35)
+            // Step 02 lights up
+            .to(
+              '.gsap-step-card-1',
+              { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'power2.out' },
+              0.75
+            )
+            .to(
+              '.gsap-step-badge-1',
+              { scale: 1.06, boxShadow: '0 0 28px rgba(166,217,87,0.55)', duration: 0.4 },
+              0.75
+            )
+            // Timeline draws from 02 → 03
+            .to('.gsap-timeline-fill', { scaleX: 1, duration: 0.7, ease: 'none' }, 1.1)
+            // Step 03 lights up
+            .to(
+              '.gsap-step-card-2',
+              { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'power2.out' },
+              1.5
+            )
+            .to(
+              '.gsap-step-badge-2',
+              { scale: 1.06, boxShadow: '0 0 28px rgba(166,217,87,0.55)', duration: 0.4 },
+              1.5
+            )
+            // Brief settle beat before unpinning
+            .to({}, { duration: 0.35 });
+        });
+
+        // 4. Mobile & tablet (< 1024px) smooth non-pinned reveals
+        mm.add('(max-width: 1023px)', () => {
+          gsap.fromTo(
+            '.gsap-hero-preview',
+            { rotateX: 8, scale: 0.96, y: 18 },
+            {
+              rotateX: 0,
+              scale: 1,
+              y: 0,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: '#hero-preview-stage',
+                start: 'top 90%',
+                end: 'center 58%',
+                scrub: 0.6,
+              },
+            }
+          );
+
+          gsap.from('.gsap-feature-card', {
+            y: 26,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.07,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: '#features-grid',
+              start: 'top 85%',
+              once: true,
+            },
+          });
+
+          gsap.from('.gsap-step-card', {
+            y: 24,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.12,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: '#how-it-works-pin',
+              start: 'top 82%',
+              once: true,
+            },
+          });
+        });
+
+        // 5. Pricing & FAQ gentle scroll reveals across viewports
+        gsap.from('.gsap-pricing-card', {
+          y: 30,
+          opacity: 0,
+          duration: 0.6,
+          stagger: 0.1,
+          ease: 'power2.out',
+          clearProps: 'opacity',
+          scrollTrigger: {
+            trigger: '#pricing-grid',
+            start: 'top 84%',
+            once: true,
+          },
+        });
+
+        gsap.from('.gsap-faq-item', {
+          y: 18,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: 'power2.out',
+          clearProps: 'opacity',
+          scrollTrigger: {
+            trigger: '#faq-list',
+            start: 'top 86%',
+            once: true,
+          },
+        });
+      });
+
+      return () => mm.revert();
+    },
+    { scope: pageRef }
+  );
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F4F7F2] text-[#17251D]">
-      {/* Sticky Top Navbar + Lime Scroll Progress Rail */}
+    <div ref={pageRef} className="min-h-screen overflow-x-clip bg-[#F4F7F2] text-[#17251D]">
+      {/* Sticky Top Navbar + GSAP Lime Scroll Progress Rail */}
       <header className="sticky top-0 z-30 border-b border-[#E5EBE3]/90 bg-[#F4F7F2]/85 backdrop-blur-md">
-        <motion.div
+        <div
           aria-hidden="true"
-          className="h-[2.5px] w-full origin-left bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957]"
-          style={{ scaleX: reduced ? scrollYProgress : progressScaleX }}
+          className="gsap-progress-rail h-[2.5px] w-full origin-left bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957]"
         />
 
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
@@ -406,17 +621,18 @@ export function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#EDF5E6] via-[#F4F7F2] to-[#F4F7F2] px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
-        {/* Parallax ambient brand glow orbs */}
-        <motion.div
+      <section
+        id="hero-section"
+        className="relative overflow-x-clip bg-gradient-to-b from-[#EDF5E6] via-[#F4F7F2] to-[#F4F7F2] px-4 pb-24 pt-14 sm:px-6 sm:pt-20"
+      >
+        {/* GSAP Parallax ambient brand glow orbs */}
+        <div
           aria-hidden="true"
-          style={reduced ? undefined : { y: glowY, scale: glowScale }}
-          className="pointer-events-none absolute left-1/2 top-[-60px] -z-0 h-[360px] w-[46rem] -translate-x-1/2 rounded-full bg-[#A6D957]/25 blur-[96px]"
+          className="gsap-hero-orb-1 pointer-events-none absolute left-1/2 top-[-60px] -z-0 h-[360px] w-[46rem] -translate-x-1/2 rounded-full bg-[#A6D957]/25 blur-[96px]"
         />
-        <motion.div
+        <div
           aria-hidden="true"
-          style={reduced ? undefined : { y: glowY }}
-          className="pointer-events-none absolute right-[-8%] top-[24%] -z-0 h-72 w-72 rounded-full bg-[#17251D]/[0.07] blur-3xl"
+          className="gsap-hero-orb-2 pointer-events-none absolute right-[-6%] top-[28%] -z-0 h-72 w-72 rounded-full bg-[#17251D]/[0.07] blur-3xl"
         />
         <div
           aria-hidden="true"
@@ -430,11 +646,7 @@ export function LandingPage() {
         />
 
         <div className="relative z-10 mx-auto max-w-4xl text-center">
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          >
+          <div className="gsap-hero-item">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#E5EBE3] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#17251D] shadow-sm backdrop-blur-md">
               <span className="relative flex h-2 w-2">
                 {!reduced && (
@@ -444,87 +656,82 @@ export function LandingPage() {
               </span>
               Private Invite-Only Gym Management SaaS
             </span>
+          </div>
 
-            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-[#17251D] sm:text-5xl lg:text-6xl">
-              Run your gym.
-              <span className="block text-[#17251D]">
-                Not the{' '}
-                <span className="relative inline-block">
-                  <span className="relative z-10">paperwork.</span>
-                  <motion.span
-                    initial={reduced ? false : { scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.55, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute bottom-1 left-0 right-0 -z-0 h-3 origin-left rounded-full bg-[#A6D957]/85 sm:bottom-1.5 sm:h-4"
-                    aria-hidden="true"
-                  />
-                </span>
+          <h1 className="gsap-hero-item mt-6 font-display text-4xl font-extrabold tracking-tight text-[#17251D] sm:text-5xl lg:text-6xl">
+            Run your gym.
+            <span className="block text-[#17251D]">
+              Not the{' '}
+              <span className="relative inline-block">
+                <span className="relative z-10">paperwork.</span>
+                <span
+                  className="gsap-paperwork-line absolute bottom-1 left-0 right-0 -z-0 h-3 origin-left rounded-full bg-[#A6D957]/85 sm:bottom-1.5 sm:h-4"
+                  aria-hidden="true"
+                />
               </span>
-            </h1>
+            </span>
+          </h1>
 
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#68756B] sm:text-lg">
-              Smarter memberships, simpler payments and complete control of your gym — all in one
-              place.
-            </p>
+          <p className="gsap-hero-item mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#68756B] sm:text-lg">
+            Smarter memberships, simpler payments and complete control of your gym — all in one
+            place.
+          </p>
 
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link
-                to="/register"
-                className="btn-primary w-full rounded-full px-7 py-3 text-sm shadow-[0_10px_28px_-8px_rgba(23,37,29,0.45)] sm:w-auto"
-              >
-                Request Access
-                <ArrowRight className="h-4 w-4 text-[#A6D957]" />
-              </Link>
-              <a
-                href="#features"
-                className="btn-secondary w-full rounded-full border-[#E5EBE3] bg-white/80 px-7 py-3 text-sm backdrop-blur-md sm:w-auto"
-              >
-                Explore Features
-              </a>
-            </div>
+          <div className="gsap-hero-item mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              to="/register"
+              className="btn-primary w-full rounded-full px-7 py-3 text-sm shadow-[0_10px_28px_-8px_rgba(23,37,29,0.45)] sm:w-auto"
+            >
+              Request Access
+              <ArrowRight className="h-4 w-4 text-[#A6D957]" />
+            </Link>
+            <a
+              href="#features"
+              className="btn-secondary w-full rounded-full border-[#E5EBE3] bg-white/80 px-7 py-3 text-sm backdrop-blur-md sm:w-auto"
+            >
+              Explore Features
+            </a>
+          </div>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#68756B]">
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Zero payment gateway fees
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Works with your existing UPI QR
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Mobile-first member onboarding
-              </span>
-            </div>
-          </motion.div>
+          <div className="gsap-hero-item mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-[#68756B]">
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Zero payment gateway fees
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Works with your existing UPI QR
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="h-3.5 w-3.5 text-[#16A34A]" /> Mobile-first member onboarding
+            </span>
+          </div>
         </div>
 
-        {/* Balanced 3D Scroll-Straightening Interactive Product Preview */}
+        {/* Pinned & Scrubbed GSAP 3D Interactive Product Preview */}
         <div
-          ref={heroPreviewRef}
+          id="hero-preview-stage"
           className="relative z-10 mx-auto mt-14 max-w-5xl"
-          style={{ perspective: 1200 }}
+          style={{ perspective: 1300 }}
         >
           {/* Floating Parallax Accent Badges (desktop only) */}
-          <motion.div
+          <div
             aria-hidden="true"
-            style={reduced ? undefined : { y: leftBadgeY }}
-            className="pointer-events-none absolute -left-5 top-14 z-20 hidden items-center gap-2 rounded-2xl border border-[#E5EBE3] bg-white/92 px-3.5 py-2 text-xs font-bold text-[#17251D] shadow-[0_14px_30px_-10px_rgba(23,37,29,0.18)] backdrop-blur-md lg:flex"
+            className="gsap-badge-left pointer-events-none absolute -left-5 top-14 z-20 hidden items-center gap-2 rounded-2xl border border-[#E5EBE3] bg-white/95 px-3.5 py-2 text-xs font-bold text-[#17251D] shadow-[0_14px_30px_-10px_rgba(23,37,29,0.18)] backdrop-blur-md lg:flex"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#A6D957]/30 text-[#16A34A]">
               <Check className="h-3.5 w-3.5" />
             </span>
             Zero Gateway Fees
-          </motion.div>
+          </div>
 
-          <motion.div
+          <div
             aria-hidden="true"
-            style={reduced ? undefined : { y: rightBadgeY }}
-            className="pointer-events-none absolute -right-4 bottom-12 z-20 hidden items-center gap-2 rounded-2xl border border-[#17251D]/15 bg-[#17251D]/95 px-3.5 py-2 text-xs font-bold text-white shadow-[0_16px_34px_-10px_rgba(23,37,29,0.42)] backdrop-blur-md lg:flex"
+            className="gsap-badge-right pointer-events-none absolute -right-4 bottom-12 z-20 hidden items-center gap-2 rounded-2xl border border-[#17251D]/15 bg-[#17251D]/95 px-3.5 py-2 text-xs font-bold text-white shadow-[0_16px_34px_-10px_rgba(23,37,29,0.42)] backdrop-blur-md lg:flex"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#A6D957] text-[#17251D]">
               <QrCode className="h-3.5 w-3.5" />
             </span>
             QR Verified
-          </motion.div>
+          </div>
 
           {/* Soft glow directly under preview */}
           <div
@@ -532,19 +739,9 @@ export function LandingPage() {
             className="pointer-events-none absolute inset-x-10 -bottom-6 -z-0 h-24 rounded-full bg-[#A6D957]/30 blur-3xl"
           />
 
-          <motion.div
-            style={
-              reduced
-                ? undefined
-                : {
-                    rotateX: previewRotateX,
-                    scale: previewScale,
-                    y: previewY,
-                    transformOrigin: 'center top',
-                    transformStyle: 'preserve-3d',
-                  }
-            }
-            className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/90 shadow-[0_24px_60px_-20px_rgba(23,37,29,0.22),0_4px_16px_-4px_rgba(23,37,29,0.06)] ring-1 ring-[#E5EBE3] backdrop-blur-xl"
+          <div
+            style={{ transformOrigin: 'center top', transformStyle: 'preserve-3d' }}
+            className="gsap-hero-preview relative overflow-hidden rounded-3xl border border-white/90 bg-white/92 shadow-[0_24px_60px_-20px_rgba(23,37,29,0.22),0_4px_16px_-4px_rgba(23,37,29,0.06)] ring-1 ring-[#E5EBE3] backdrop-blur-xl"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBE3] bg-[#F4F7F2]/75 px-5 py-3.5">
               <div className="flex items-center gap-2">
@@ -795,14 +992,14 @@ export function LandingPage() {
                 )}
               </AnimatePresence>
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* Features Section — Clean 3x2 Equal Grid with Balanced 3D Tilt & Frosted Glass */}
+      {/* Features Section — Clean 3x2 Equal Grid with Scrubbed GSAP Reveals + 3D Cursor Tilt */}
       <section
         id="features"
-        className="relative overflow-hidden border-t border-[#E5EBE3] bg-white px-4 py-20 sm:px-6"
+        className="relative overflow-x-clip border-t border-[#E5EBE3] bg-white px-4 py-24 sm:px-6"
       >
         <div
           aria-hidden="true"
@@ -814,13 +1011,7 @@ export function LandingPage() {
         />
 
         <div className="relative z-10 mx-auto max-w-6xl">
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="max-w-2xl"
-          >
+          <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#E5EBE3] bg-[#F4F7F2] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#17251D]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#A6D957]" />
               Built for real gym floors
@@ -832,37 +1023,41 @@ export function LandingPage() {
               Designed to replace messy paper registers and manual spreadsheets without forcing
               expensive payment gateways.
             </p>
-          </motion.div>
+          </div>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f, idx) => {
+          <div
+            id="features-grid"
+            style={{ perspective: 1100 }}
+            className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {FEATURES.map((f) => {
               const Icon = f.icon;
               return (
-                <TiltCard
-                  key={f.title}
-                  delay={idx * 0.05}
-                  maxTilt={5}
-                  className="group rounded-2xl border border-[#E5EBE3] bg-white/80 p-6 shadow-[0_2px_6px_rgba(23,37,29,0.03),0_12px_28px_-14px_rgba(23,37,29,0.10)] backdrop-blur-md transition-colors hover:border-[#A6D957]/60"
-                >
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] text-[#17251D] shadow-sm transition duration-200 group-hover:border-[#A6D957] group-hover:bg-[#17251D] group-hover:text-[#A6D957]">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="mt-4 font-display text-lg font-bold text-[#17251D]">{f.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#68756B]">{f.description}</p>
-                </TiltCard>
+                <div key={f.title} className="gsap-feature-card h-full">
+                  <TiltCard
+                    maxTilt={5}
+                    className="group h-full rounded-2xl border border-[#E5EBE3] bg-white/85 p-6 shadow-[0_2px_6px_rgba(23,37,29,0.03),0_12px_28px_-14px_rgba(23,37,29,0.10)] backdrop-blur-md transition-colors hover:border-[#A6D957]/60"
+                  >
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] text-[#17251D] shadow-sm transition duration-200 group-hover:border-[#A6D957] group-hover:bg-[#17251D] group-hover:text-[#A6D957]">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-4 font-display text-lg font-bold text-[#17251D]">{f.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#68756B]">{f.description}</p>
+                  </TiltCard>
+                </div>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* How FitFlow Works — Dark #17251D Showcase Block with Scroll-Drawn Lime Timeline */}
+      {/* How FitFlow Works — Pinned Dark #17251D Showcase with Scrubbed 01 → 02 → 03 Lime Timeline */}
       <section
         id="how-it-works"
         className="border-t border-[#E5EBE3] bg-[#F4F7F2] px-4 py-20 sm:px-6"
       >
         <div
-          ref={stepsRef}
+          id="how-it-works-pin"
           className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-[#17251D] bg-[#17251D] px-6 py-16 text-white shadow-[0_28px_70px_-24px_rgba(23,37,29,0.55)] sm:px-10 sm:py-20"
         >
           {/* Ambient radial lime glows inside dark showcase */}
@@ -875,13 +1070,7 @@ export function LandingPage() {
             className="pointer-events-none absolute -bottom-24 right-[-40px] h-60 w-60 rounded-full bg-[#A6D957]/10 blur-3xl"
           />
 
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45 }}
-            className="relative z-10 text-center"
-          >
+          <div className="relative z-10 text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#A6D957]/30 bg-[#A6D957]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#A6D957]">
               Simple workflow
             </span>
@@ -892,38 +1081,37 @@ export function LandingPage() {
               Go from paper registers to automated QR onboarding and verified UPI fee tracking in
               minutes.
             </p>
-          </motion.div>
+          </div>
 
-          {/* Horizontal Scroll-Drawn Timeline (desktop) */}
+          {/* Horizontal GSAP Scrubbed Timeline (desktop) */}
           <div className="relative z-10 mt-14">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute left-[12%] right-[12%] top-[22px] hidden h-[2px] rounded-full bg-white/15 md:block"
             >
-              <motion.div
-                className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957] shadow-[0_0_16px_rgba(166,217,87,0.75)]"
-                style={{ scaleX: reduced ? 1 : timelineScaleX }}
-              />
+              <div className="gsap-timeline-fill h-full w-full origin-left rounded-full bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957] shadow-[0_0_16px_rgba(166,217,87,0.75)]" />
             </div>
 
             <div className="grid gap-6 md:grid-cols-3">
               {STEPS.map((s, idx) => (
-                <TiltCard
-                  key={s.step}
-                  dark
-                  delay={idx * 0.1}
-                  maxTilt={4}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-md transition-colors hover:border-[#A6D957]/45"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#A6D957] font-display text-sm font-extrabold text-[#17251D] shadow-[0_0_24px_rgba(166,217,87,0.4)]">
-                      {s.step}
-                    </span>
-                    <span className="h-[1px] flex-1 bg-white/10 md:hidden" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-5 font-display text-lg font-bold text-white">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/70">{s.description}</p>
-                </TiltCard>
+                <div key={s.step} className={`gsap-step-card gsap-step-card-${idx} h-full`}>
+                  <TiltCard
+                    dark
+                    maxTilt={4}
+                    className="h-full rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-md transition-colors hover:border-[#A6D957]/45"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`gsap-step-badge gsap-step-badge-${idx} inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#A6D957] font-display text-sm font-extrabold text-[#17251D]`}
+                      >
+                        {s.step}
+                      </span>
+                      <span className="h-[1px] flex-1 bg-white/10 md:hidden" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-5 font-display text-lg font-bold text-white">{s.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-white/70">{s.description}</p>
+                  </TiltCard>
+                </div>
               ))}
             </div>
           </div>
@@ -933,13 +1121,7 @@ export function LandingPage() {
       {/* Pricing */}
       <section id="pricing" className="border-t border-[#E5EBE3] bg-white px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45 }}
-            className="mx-auto max-w-2xl text-center"
-          >
+          <div className="mx-auto max-w-2xl text-center">
             <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">
               Transparent pricing
             </span>
@@ -949,82 +1131,82 @@ export function LandingPage() {
             <p className="mt-3 text-sm text-[#68756B]">
               All plans include private invite-code onboarding and zero per-transaction fees.
             </p>
-          </motion.div>
+          </div>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {PRICING_TIERS.map((tier, idx) => (
-              <TiltCard
-                key={tier.name}
-                dark={tier.featured}
-                delay={idx * 0.08}
-                maxTilt={4}
-                className={`flex flex-col rounded-2xl border p-7 ${
-                  tier.featured
-                    ? 'border-[#17251D] bg-[#17251D] text-white shadow-[0_24px_54px_-18px_rgba(23,37,29,0.55)] ring-1 ring-[#A6D957]/30'
-                    : 'border-[#E5EBE3] bg-[#F4F7F2]/55 text-[#17251D] shadow-[0_10px_28px_-16px_rgba(23,37,29,0.12)]'
-                }`}
-              >
-                <div className="flex h-full flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <h3
-                        className={`font-display text-lg font-bold ${
-                          tier.featured ? 'text-white' : 'text-[#17251D]'
-                        }`}
-                      >
-                        {tier.name}
-                      </h3>
-                      {tier.featured && (
-                        <span className="rounded-full bg-[#A6D957] px-2.5 py-0.5 text-[11px] font-bold text-[#17251D]">
-                          Most Popular
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex items-baseline gap-1">
-                      <span className="font-display text-4xl font-extrabold">{tier.price}</span>
-                      {tier.period && (
-                        <span
-                          className={`text-sm ${
-                            tier.featured ? 'text-white/70' : 'text-[#68756B]'
+          <div id="pricing-grid" className="mt-12 grid gap-6 lg:grid-cols-3">
+            {PRICING_TIERS.map((tier) => (
+              <div key={tier.name} className="gsap-pricing-card h-full">
+                <TiltCard
+                  dark={tier.featured}
+                  maxTilt={4}
+                  className={`flex h-full flex-col rounded-2xl border p-7 ${
+                    tier.featured
+                      ? 'border-[#17251D] bg-[#17251D] text-white shadow-[0_24px_54px_-18px_rgba(23,37,29,0.55)] ring-1 ring-[#A6D957]/30'
+                      : 'border-[#E5EBE3] bg-[#F4F7F2]/55 text-[#17251D] shadow-[0_10px_28px_-16px_rgba(23,37,29,0.12)]'
+                  }`}
+                >
+                  <div className="flex h-full flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h3
+                          className={`font-display text-lg font-bold ${
+                            tier.featured ? 'text-white' : 'text-[#17251D]'
                           }`}
                         >
-                          {tier.period}
-                        </span>
-                      )}
+                          {tier.name}
+                        </h3>
+                        {tier.featured && (
+                          <span className="rounded-full bg-[#A6D957] px-2.5 py-0.5 text-[11px] font-bold text-[#17251D]">
+                            Most Popular
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex items-baseline gap-1">
+                        <span className="font-display text-4xl font-extrabold">{tier.price}</span>
+                        {tier.period && (
+                          <span
+                            className={`text-sm ${
+                              tier.featured ? 'text-white/70' : 'text-[#68756B]'
+                            }`}
+                          >
+                            {tier.period}
+                          </span>
+                        )}
+                      </div>
+
+                      <p
+                        className={`mt-3 text-sm ${
+                          tier.featured ? 'text-white/80' : 'text-[#68756B]'
+                        }`}
+                      >
+                        {tier.description}
+                      </p>
+
+                      <ul className="mt-6 space-y-2.5 text-sm">
+                        {tier.items.map((item) => (
+                          <li key={item} className="flex items-start gap-2.5">
+                            <Check
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                tier.featured ? 'text-[#A6D957]' : 'text-[#16A34A]'
+                              }`}
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
 
-                    <p
-                      className={`mt-3 text-sm ${
-                        tier.featured ? 'text-white/80' : 'text-[#68756B]'
-                      }`}
+                    <Link
+                      to="/register"
+                      className={`mt-8 w-full ${tier.featured ? 'btn-accent' : 'btn-primary'}`}
                     >
-                      {tier.description}
-                    </p>
-
-                    <ul className="mt-6 space-y-2.5 text-sm">
-                      {tier.items.map((item) => (
-                        <li key={item} className="flex items-start gap-2.5">
-                          <Check
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              tier.featured ? 'text-[#A6D957]' : 'text-[#16A34A]'
-                            }`}
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                      Request Access
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
                   </div>
-
-                  <Link
-                    to="/register"
-                    className={`mt-8 w-full ${tier.featured ? 'btn-accent' : 'btn-primary'}`}
-                  >
-                    Request Access
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </TiltCard>
+                </TiltCard>
+              </div>
             ))}
           </div>
         </div>
@@ -1033,30 +1215,20 @@ export function LandingPage() {
       {/* FAQ */}
       <section id="faq" className="border-t border-[#E5EBE3] bg-[#F4F7F2] px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.45 }}
-            className="text-center"
-          >
+          <div className="text-center">
             <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">FAQ</span>
             <h2 className="mt-2 font-display text-3xl font-extrabold text-[#17251D]">
               Frequently asked questions
             </h2>
-          </motion.div>
+          </div>
 
-          <div className="mt-10 space-y-3">
+          <div id="faq-list" className="mt-10 space-y-3">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <motion.div
+                <div
                   key={item.q}
-                  initial={reduced ? false : { opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.35, delay: idx * 0.04 }}
-                  className={`card overflow-hidden transition-colors ${
+                  className={`gsap-faq-item card overflow-hidden transition-colors ${
                     isOpen ? 'border-[#A6D957]/60 shadow-[0_10px_26px_-14px_rgba(23,37,29,0.14)]' : ''
                   }`}
                 >
@@ -1087,7 +1259,7 @@ export function LandingPage() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </motion.div>
+                </div>
               );
             })}
           </div>
