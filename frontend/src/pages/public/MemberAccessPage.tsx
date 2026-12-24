@@ -767,15 +767,17 @@ export function MemberAccessPage() {
                           </div>
                           <StatusBadge status={openPayment.status} />
                         </div>
-                        <Link
-                          to={`/pay/${openPayment.submission_token}`}
-                          className="btn-primary mt-3 w-full text-xs"
-                        >
-                          <CreditCard className="h-3.5 w-3.5 text-[#A6D957]" />
-                          {openPayment.status === 'pending_verification'
-                            ? 'View / Update Payment Proof'
-                            : 'Complete UPI Payment'}
-                        </Link>
+                        {openPayment.submission_token && (
+                          <Link
+                            to={`/pay/${openPayment.submission_token}`}
+                            className="btn-primary mt-3 w-full text-xs"
+                          >
+                            <CreditCard className="h-3.5 w-3.5 text-[#A6D957]" />
+                            {openPayment.status === 'pending_verification'
+                              ? 'View / Update Payment Proof'
+                              : 'Complete UPI Payment'}
+                          </Link>
+                        )}
                       </div>
                     )}
 
@@ -866,16 +868,17 @@ export function MemberAccessPage() {
                                     Reason: {pay.rejection_reason}
                                   </p>
                                 )}
-                                {(pay.status === 'pending' ||
-                                  pay.status === 'pending_verification') && (
-                                  <Link
-                                    to={`/pay/${pay.submission_token}`}
-                                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-2"
-                                  >
-                                    Update payment
-                                    <ArrowRight className="h-3 w-3" />
-                                  </Link>
-                                )}
+                                {pay.submission_token &&
+                                  (pay.status === 'pending' ||
+                                    pay.status === 'pending_verification') && (
+                                    <Link
+                                      to={`/pay/${pay.submission_token}`}
+                                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#17251D] underline decoration-[#A6D957] decoration-2 underline-offset-2"
+                                    >
+                                      Update payment
+                                      <ArrowRight className="h-3 w-3" />
+                                    </Link>
+                                  )}
                               </div>
                               <StatusBadge status={pay.status} />
                             </div>

@@ -30,6 +30,14 @@ import {
   QR_TOKEN_TTL_SECONDS,
   signMemberSessionToken,
 } from '../utils/qrAccess.js';
+import {
+  makeMemberLoginKey,
+  maskUtr,
+  MEMBER_LOGIN_INVALID_MESSAGE,
+  MEMBER_LOGIN_LOCKOUT_MESSAGE,
+  memberLoginGuard,
+  shouldExposeSubmissionToken,
+} from '../utils/memberLoginGuard.js';
 import { normalizePhone } from '../utils/validation.js';
 
 const router = Router();
@@ -178,6 +186,11 @@ router.post('/member/session', memberAccessAuthLimiter, async (req, res, next) =
       throw new AppError('Please enter a valid 10-digit mobile number.', 400);
     }
 
+    const loginKey = makeMemberLoginKey(gym_slug, phone);
+    if (memberLoginGuard.isBlocked(loginKey)) {
+      throw new AppError(MEMBER_LOGIN_LOCKOUT_MESSAGE, 429);
+    }
+
     const { data: gym, error: gymErr } = await supabaseAdmin
       .from('gyms')
       .select('id, name, slug, status, is_active')
@@ -185,7 +198,11 @@ router.post('/member/session', memberAccessAuthLimiter, async (req, res, next) =
       .maybeSingle();
 
     if (gymErr || !gym || gym.status !== 'active' || !gym.is_active) {
-      throw new AppError('Gym not found or currently inactive.', 404);
+      const result = memberLoginGuard.recordFailure(loginKey);
+      if (result.blocked) {
+        throw new AppError(MEMBER_LOGIN_LOCKOUT_MESSAGE, 429);
+      }
+      throw new AppError(MEMBER_LOGIN_INVALID_MESSAGE, 401);
     }
 
     const { data: member, error: memberErr } = await supabaseAdmin
@@ -196,14 +213,23 @@ router.post('/member/session', memberAccessAuthLimiter, async (req, res, next) =
       .maybeSingle();
 
     if (memberErr || !member) {
-      throw new AppError('No member found matching that member code and phone number.', 401);
+      const result = memberLoginGuard.recordFailure(loginKey);
+      if (result.blocked) {
+        throw new AppError(MEMBER_LOGIN_LOCKOUT_MESSAGE, 429);
+      }
+      throw new AppError(MEMBER_LOGIN_INVALID_MESSAGE, 401);
     }
 
     const storedNormalized = normalizePhone(member.phone) || member.phone.replace(/\D/g, '').slice(-10);
     if (storedNormalized !== normalizedInputPhone) {
-      throw new AppError('No member found matching that member code and phone number.', 401);
+      const result = memberLoginGuard.recordFailure(loginKey);
+      if (result.blocked) {
+        throw new AppError(MEMBER_LOGIN_LOCKOUT_MESSAGE, 429);
+      }
+      throw new AppError(MEMBER_LOGIN_INVALID_MESSAGE, 401);
     }
 
+    memberLoginGuard.recordSuccess(loginKey);
     const sessionToken = signMemberSessionToken(member.id, gym.id, getMemberSessionSecret());
     const snapshot = await fetchMemberAccessSnapshot(gym.id, member.id);
 
@@ -338,8 +364,10 @@ router.get('/dashboard', requireMemberAccessSession, async (req, res, next) => {
         amount: Number(p.amount),
         status: p.status,
         payment_method: p.payment_method,
-        utr_number: p.utr_number,
-        submission_token: p.submission_token,
+        utr_number: maskUtr(p.utr_number),
+        ...(shouldExposeSubmissionToken(p.status)
+          ? { submission_token: p.submission_token }
+          : {}),
         submitted_at: p.submitted_at,
         verified_at: p.verified_at,
         rejection_reason: p.rejection_reason,

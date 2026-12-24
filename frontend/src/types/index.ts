@@ -287,7 +287,7 @@ export interface MemberDashboardPayment {
   status: PaymentStatus;
   payment_method: PaymentMethod;
   utr_number: string | null;
-  submission_token: string;
+  submission_token?: string;
   submitted_at: string | null;
   verified_at: string | null;
   rejection_reason: string | null;
