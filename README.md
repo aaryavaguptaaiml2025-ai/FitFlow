@@ -179,6 +179,8 @@ SUPABASE_ANON_KEY=your-supabase-publishable-key
 VITE_API_URL=http://localhost:5000
 VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-publishable-key
+# Optional: set to true to enable Smart QR Access (rotating QR pass, scanner, attendance widgets)
+VITE_ENABLE_SMART_ACCESS=false
 ```
 
 ### 3. Install Dependencies & Run
@@ -247,5 +249,5 @@ npm --prefix frontend run build
   - Environment Variables: `NODE_ENV=production`, `FRONTEND_URL=https://your-app.vercel.app`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`
 - **Frontend (Vercel):**
   - Root Directory: `frontend`
-  - Environment Variables: `VITE_API_URL=https://your-backend.onrender.com` *(origin only, no `/api`)*, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+  - Environment Variables: `VITE_API_URL=https://your-backend.onrender.com` *(origin only, no `/api`)*, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_ENABLE_SMART_ACCESS` *(optional, defaults to `false`)*
   - [`frontend/vercel.json`](frontend/vercel.json) handles `/api/*` rewrites and SPA client routing.

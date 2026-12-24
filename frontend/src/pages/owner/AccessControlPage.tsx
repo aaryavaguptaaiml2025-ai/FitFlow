@@ -27,6 +27,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { apiRequest } from '../../lib/api';
+import { SMART_ACCESS_ENABLED } from '../../lib/features';
 import { formatDateTime } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -227,13 +228,15 @@ export function AccessControlPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68756B]">
-        <p>
-          {stats?.exit_tracking_enabled
-            ? `Exit tracking active • ${stats.exits_today ?? 0} exits today • ~${stats.currently_inside_estimate ?? 0} currently inside`
-            : 'Entry scans are logged per IST day. Switch a terminal to Exit mode (after running Migration 007) to track live occupancy.'}
-        </p>
-      </div>
+      {SMART_ACCESS_ENABLED && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#68756B]">
+          <p>
+            {stats?.exit_tracking_enabled
+              ? `Exit tracking active • ${stats.exits_today ?? 0} exits today • ~${stats.currently_inside_estimate ?? 0} currently inside`
+              : 'Entry scans are logged per IST day. Switch a terminal to Exit mode (after running Migration 007) to track live occupancy.'}
+          </p>
+        </div>
+      )}
 
       {/* Member Access Portal QR */}
       <div className="card flex flex-col items-start justify-between gap-5 p-5 sm:flex-row sm:items-center">
@@ -285,7 +288,7 @@ export function AccessControlPage() {
       </div>
 
       {/* Peak-Hour Analytics (Last 30 Days) */}
-      {(logsData?.peak_hours ?? []).length > 0 && (
+      {SMART_ACCESS_ENABLED && (logsData?.peak_hours ?? []).length > 0 && (
         <div className="card p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>

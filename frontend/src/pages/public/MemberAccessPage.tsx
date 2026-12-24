@@ -25,6 +25,7 @@ import {
   Save,
 } from 'lucide-react';
 import { apiRequest, ApiError } from '../../lib/api';
+import { SMART_ACCESS_ENABLED } from '../../lib/features';
 import { formatCurrency, formatDate, formatDateTime } from '../../lib/format';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -900,7 +901,7 @@ export function MemberAccessPage() {
                     className="space-y-4 p-5"
                   >
                     {/* Attendance Streak & Monthly Summary */}
-                    {dashboard?.attendance && (
+                    {SMART_ACCESS_ENABLED && dashboard?.attendance && (
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] px-2 py-2.5">
                           <p className="text-lg font-extrabold text-[#17251D]">

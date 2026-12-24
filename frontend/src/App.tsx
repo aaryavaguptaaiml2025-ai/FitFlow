@@ -9,6 +9,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { FitFlowLogo } from './components/brand/FitFlowLogo';
 import { Spinner } from './components/ui/Spinner';
 import { StatusBadge } from './components/ui/Badge';
+import { SMART_ACCESS_ENABLED } from './lib/features';
 import { lazyWithReload } from './lib/lazyWithReload';
 
 const LandingPage = lazyWithReload(() =>
@@ -173,11 +174,30 @@ export function App() {
               {/* Public Member Flows */}
               <Route path="/join/:slug" element={<PublicRegisterPage />} />
               <Route path="/pay/:token" element={<MemberPaymentPage />} />
-              <Route path="/access" element={<MemberAccessPage />} />
-              <Route path="/access/:slug" element={<MemberAccessPage />} />
+                <Route
+                  path="/access"
+                  element={
+                    SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
+                  }
+                />
+                <Route
+                  path="/access/:slug"
+                  element={
+                    SMART_ACCESS_ENABLED ? <MemberAccessPage /> : <Navigate to="/" replace />
+                  }
+                />
 
-              {/* Full-Screen Device-Authenticated Reception Scanner */}
-              <Route path="/access-terminal" element={<AccessTerminalPage />} />
+                {/* Full-Screen Device-Authenticated Reception Scanner */}
+                <Route
+                  path="/access-terminal"
+                  element={
+                    SMART_ACCESS_ENABLED ? (
+                      <AccessTerminalPage />
+                    ) : (
+                      <Navigate to="/dashboard" replace />
+                    )
+                  }
+                />
 
               {/* Owner & Super Admin Auth */}
               <Route path="/login" element={<LoginPage />} />
@@ -245,9 +265,13 @@ export function App() {
               <Route
                 path="/access-control"
                 element={
-                  <ProtectedRoute>
-                    <AccessControlPage />
-                  </ProtectedRoute>
+                  SMART_ACCESS_ENABLED ? (
+                    <ProtectedRoute>
+                      <AccessControlPage />
+                    </ProtectedRoute>
+                  ) : (
+                    <Navigate to="/dashboard" replace />
+                  )
                 }
               />
               <Route

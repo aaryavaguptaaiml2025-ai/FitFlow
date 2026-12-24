@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { SMART_ACCESS_ENABLED } from '../../lib/features';
 import { FitFlowLogo } from '../brand/FitFlowLogo';
 
 interface SidebarProps {
@@ -34,7 +35,9 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       icon: ShieldCheck,
       badge: pendingVerificationCount,
     },
-    { to: '/access-control', label: 'QR Access', icon: QrCode },
+    ...(SMART_ACCESS_ENABLED
+      ? [{ to: '/access-control', label: 'QR Access', icon: QrCode }]
+      : []),
     { to: '/reports', label: 'Reports', icon: BarChart3 },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

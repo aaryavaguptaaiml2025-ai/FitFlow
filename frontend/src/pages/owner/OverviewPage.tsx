@@ -23,6 +23,7 @@ import {
   Cell,
 } from 'recharts';
 import { apiRequest } from '../../lib/api';
+import { SMART_ACCESS_ENABLED } from '../../lib/features';
 import { buildWhatsAppReminderUrl, formatCurrency, formatDate } from '../../lib/format';
 import { useAuth } from '../../context/AuthContext';
 import { StatCard } from '../../components/ui/StatCard';
@@ -261,9 +262,10 @@ export function OverviewPage() {
                       gymName: gym?.name || 'our gym',
                       endDate: item.end_date,
                       status: 'expiring_soon',
-                      portalUrl: gym?.slug
-                        ? `${window.location.origin}/access/${gym.slug}?code=${encodeURIComponent(item.members.member_code)}`
-                        : null,
+                      portalUrl:
+                        SMART_ACCESS_ENABLED && gym?.slug
+                          ? `${window.location.origin}/access/${gym.slug}?code=${encodeURIComponent(item.members.member_code)}`
+                          : null,
                     })
                   : null;
                 return (

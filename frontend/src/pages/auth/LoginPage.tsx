@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, QrCode } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { SMART_ACCESS_ENABLED } from '../../lib/features';
 import { FitFlowLogo } from '../../components/brand/FitFlowLogo';
 import { PageTransition } from '../../components/ui/Motion';
 
@@ -112,15 +113,17 @@ export function LoginPage() {
               Register your gym
             </Link>
           </p>
-          <div className="mt-4 border-t border-[#E5EBE3] pt-4 text-center">
-            <Link
-              to="/access"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17251D] transition hover:text-[#3A5A40]"
-            >
-              <QrCode className="h-3.5 w-3.5 text-[#65A30D]" />
-              Gym member? Open Member Access Pass
-            </Link>
-          </div>
+          {SMART_ACCESS_ENABLED && (
+            <div className="mt-4 border-t border-[#E5EBE3] pt-4 text-center">
+              <Link
+                to="/access"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17251D] transition hover:text-[#3A5A40]"
+              >
+                <QrCode className="h-3.5 w-3.5 text-[#65A30D]" />
+                Gym member? Open Member Access Pass
+              </Link>
+            </div>
+          )}
         </div>
       </PageTransition>
     </div>
