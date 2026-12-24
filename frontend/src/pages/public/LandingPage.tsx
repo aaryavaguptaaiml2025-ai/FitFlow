@@ -1,6 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useSpring,
+  useTransform,
+  useMotionValue,
+  useReducedMotion,
+} from 'framer-motion';
 import {
   ArrowRight,
   QrCode,
@@ -144,18 +152,167 @@ const FAQS = [
   },
 ];
 
+const PREVIEW_BARS = [
+  { month: 'Jul', height: 48, className: 'bg-[#17251D]/20' },
+  { month: 'Aug', height: 62, className: 'bg-[#17251D]/28' },
+  { month: 'Sep', height: 55, className: 'bg-[#17251D]/24' },
+  { month: 'Oct', height: 76, className: 'bg-[#17251D]/38' },
+  { month: 'Nov', height: 84, className: 'bg-gradient-to-t from-[#16A34A]/70 to-[#A6D957]/85' },
+  {
+    month: 'Dec',
+    height: 96,
+    className:
+      'bg-gradient-to-t from-[#16A34A] to-[#A6D957] shadow-[0_0_20px_rgba(166,217,87,0.45)]',
+  },
+];
+
+interface TiltCardProps {
+  children: React.ReactNode;
+  className?: string;
+  dark?: boolean;
+  delay?: number;
+  maxTilt?: number;
+}
+
+function TiltCard({
+  children,
+  className = '',
+  dark = false,
+  delay = 0,
+  maxTilt = 5,
+}: TiltCardProps) {
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const mouseX = useMotionValue(0.5);
+  const mouseY = useMotionValue(0.5);
+  const [hovered, setHovered] = useState(false);
+
+  const springConfig = { stiffness: 260, damping: 24, mass: 0.5 };
+  const rotateX = useSpring(useTransform(mouseY, [0, 1], [maxTilt, -maxTilt]), springConfig);
+  const rotateY = useSpring(useTransform(mouseX, [0, 1], [-maxTilt, maxTilt]), springConfig);
+
+  const glareBackground = useTransform([mouseX, mouseY], ([x, y]: number[]) => {
+    const px = `${(x * 100).toFixed(1)}%`;
+    const py = `${(y * 100).toFixed(1)}%`;
+    return dark
+      ? `radial-gradient(280px circle at ${px} ${py}, rgba(166,217,87,0.16), transparent 68%)`
+      : `radial-gradient(280px circle at ${px} ${py}, rgba(166,217,87,0.14), rgba(255,255,255,0.45) 35%, transparent 70%)`;
+  });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (reduced || !ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    mouseX.set((e.clientX - rect.left) / rect.width);
+    mouseY.set((e.clientY - rect.top) / rect.height);
+  };
+
+  const handleMouseLeave = () => {
+    setHovered(false);
+    mouseX.set(0.5);
+    mouseY.set(0.5);
+  };
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={reduced ? false : { opacity: 0, y: 20, scale: 0.98 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.18 }}
+      transition={{ duration: 0.48, delay, ease: [0.22, 1, 0.36, 1] }}
+      style={
+        reduced
+          ? undefined
+          : {
+              perspective: 900,
+              transformStyle: 'preserve-3d',
+              rotateX,
+              rotateY,
+            }
+      }
+      onMouseEnter={() => setHovered(true)}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={`relative overflow-hidden ${className}`}
+    >
+      {!reduced && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
+          style={{
+            background: glareBackground,
+            opacity: hovered ? 1 : 0,
+          }}
+        />
+      )}
+      <div className="relative z-10 h-full">{children}</div>
+    </motion.div>
+  );
+}
+
 export function LandingPage() {
   const { user } = useAuth();
+  const reduced = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewTab, setPreviewTab] = useState<'overview' | 'verify' | 'qr'>('overview');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
+  const heroPreviewRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLDivElement>(null);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const progressScaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  // Subtle ambient parallax for hero glow orbs
+  const glowY = useTransform(scrollY, [0, 700], [0, 110]);
+  const glowScale = useTransform(scrollY, [0, 700], [1, 1.15]);
+
+  // Balanced 3D straighten effect for the hero workspace preview as you scroll
+  const { scrollYProgress: previewProgress } = useScroll({
+    target: heroPreviewRef,
+    offset: ['start end', 'center center'],
+  });
+  const previewRotateX = useSpring(
+    useTransform(previewProgress, [0, 1], [11, 0]),
+    { stiffness: 140, damping: 24 }
+  );
+  const previewScale = useSpring(
+    useTransform(previewProgress, [0, 1], [0.95, 1]),
+    { stiffness: 140, damping: 24 }
+  );
+  const previewY = useSpring(
+    useTransform(previewProgress, [0, 1], [24, 0]),
+    { stiffness: 140, damping: 24 }
+  );
+  const leftBadgeY = useTransform(previewProgress, [0, 1], [26, -6]);
+  const rightBadgeY = useTransform(previewProgress, [0, 1], [-14, 10]);
+
+  // Scroll-drawn glowing lime timeline inside the dark How It Works section
+  const { scrollYProgress: stepsProgress } = useScroll({
+    target: stepsRef,
+    offset: ['start 85%', 'end 55%'],
+  });
+  const timelineScaleX = useSpring(stepsProgress, {
+    stiffness: 120,
+    damping: 26,
+  });
+
   const dashboardHref = user?.role === 'super_admin' ? '/super-admin' : '/dashboard';
 
   return (
-    <div className="min-h-screen bg-[#F4F7F2] text-[#17251D]">
-      {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-[#E5EBE3] bg-[#F4F7F2]/90 backdrop-blur-md">
+    <div className="min-h-screen overflow-x-clip bg-[#F4F7F2] text-[#17251D]">
+      {/* Sticky Top Navbar + Lime Scroll Progress Rail */}
+      <header className="sticky top-0 z-30 border-b border-[#E5EBE3]/90 bg-[#F4F7F2]/85 backdrop-blur-md">
+        <motion.div
+          aria-hidden="true"
+          className="h-[2.5px] w-full origin-left bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957]"
+          style={{ scaleX: reduced ? scrollYProgress : progressScaleX }}
+        />
+
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="flex items-center">
             <FitFlowLogo variant="wordmark" size="md" />
@@ -249,30 +406,56 @@ export function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-tone-green-bg via-canvas to-canvas px-4 pb-14 pt-14 sm:px-6 sm:pt-20">
-        <div
-          className="pointer-events-none absolute left-1/2 top-0 -z-0 h-80 w-[44rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-accent/25 via-tone-blue-chip/35 to-tone-violet-chip/25 blur-3xl"
+      <section className="relative overflow-hidden bg-gradient-to-b from-[#EDF5E6] via-[#F4F7F2] to-[#F4F7F2] px-4 pb-20 pt-14 sm:px-6 sm:pt-20">
+        {/* Parallax ambient brand glow orbs */}
+        <motion.div
           aria-hidden="true"
+          style={reduced ? undefined : { y: glowY, scale: glowScale }}
+          className="pointer-events-none absolute left-1/2 top-[-60px] -z-0 h-[360px] w-[46rem] -translate-x-1/2 rounded-full bg-[#A6D957]/25 blur-[96px]"
         />
+        <motion.div
+          aria-hidden="true"
+          style={reduced ? undefined : { y: glowY }}
+          className="pointer-events-none absolute right-[-8%] top-[24%] -z-0 h-72 w-72 rounded-full bg-[#17251D]/[0.07] blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-0 opacity-[0.28]"
+          style={{
+            backgroundImage: 'radial-gradient(#17251D 0.65px, transparent 0.65px)',
+            backgroundSize: '28px 28px',
+            maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 72%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 72%)',
+          }}
+        />
+
         <div className="relative z-10 mx-auto max-w-4xl text-center">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={reduced ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-tone-green-border bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-primary shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-brand-600" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#E5EBE3] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#17251D] shadow-sm backdrop-blur-md">
+              <span className="relative flex h-2 w-2">
+                {!reduced && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#A6D957] opacity-80" />
+                )}
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#16A34A]" />
+              </span>
               Private Invite-Only Gym Management SaaS
             </span>
 
-            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-primary sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-[#17251D] sm:text-5xl lg:text-6xl">
               Run your gym.
-              <span className="block text-primary">
+              <span className="block text-[#17251D]">
                 Not the{' '}
                 <span className="relative inline-block">
                   <span className="relative z-10">paperwork.</span>
-                  <span
-                    className="absolute bottom-1 left-0 right-0 -z-0 h-3 rounded-full bg-gradient-to-r from-accent via-brand-500/75 to-tone-blue-border sm:bottom-1.5 sm:h-4"
+                  <motion.span
+                    initial={reduced ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.55, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute bottom-1 left-0 right-0 -z-0 h-3 origin-left rounded-full bg-[#A6D957]/85 sm:bottom-1.5 sm:h-4"
                     aria-hidden="true"
                   />
                 </span>
@@ -285,11 +468,17 @@ export function LandingPage() {
             </p>
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link to="/register" className="btn-primary w-full px-6 py-3 text-sm sm:w-auto">
+              <Link
+                to="/register"
+                className="btn-primary w-full rounded-full px-7 py-3 text-sm shadow-[0_10px_28px_-8px_rgba(23,37,29,0.45)] sm:w-auto"
+              >
                 Request Access
                 <ArrowRight className="h-4 w-4 text-[#A6D957]" />
               </Link>
-              <a href="#features" className="btn-secondary w-full px-6 py-3 text-sm sm:w-auto">
+              <a
+                href="#features"
+                className="btn-secondary w-full rounded-full border-[#E5EBE3] bg-white/80 px-7 py-3 text-sm backdrop-blur-md sm:w-auto"
+              >
                 Explore Features
               </a>
             </div>
@@ -308,15 +497,56 @@ export function LandingPage() {
           </motion.div>
         </div>
 
-        {/* Interactive Product Dashboard Preview */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.1 }}
-          className="mx-auto mt-14 max-w-5xl"
+        {/* Balanced 3D Scroll-Straightening Interactive Product Preview */}
+        <div
+          ref={heroPreviewRef}
+          className="relative z-10 mx-auto mt-14 max-w-5xl"
+          style={{ perspective: 1200 }}
         >
-          <div className="overflow-hidden rounded-3xl border border-[#E5EBE3] bg-white shadow-elevated">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBE3] bg-[#F4F7F2]/60 px-5 py-3.5">
+          {/* Floating Parallax Accent Badges (desktop only) */}
+          <motion.div
+            aria-hidden="true"
+            style={reduced ? undefined : { y: leftBadgeY }}
+            className="pointer-events-none absolute -left-5 top-14 z-20 hidden items-center gap-2 rounded-2xl border border-[#E5EBE3] bg-white/92 px-3.5 py-2 text-xs font-bold text-[#17251D] shadow-[0_14px_30px_-10px_rgba(23,37,29,0.18)] backdrop-blur-md lg:flex"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#A6D957]/30 text-[#16A34A]">
+              <Check className="h-3.5 w-3.5" />
+            </span>
+            Zero Gateway Fees
+          </motion.div>
+
+          <motion.div
+            aria-hidden="true"
+            style={reduced ? undefined : { y: rightBadgeY }}
+            className="pointer-events-none absolute -right-4 bottom-12 z-20 hidden items-center gap-2 rounded-2xl border border-[#17251D]/15 bg-[#17251D]/95 px-3.5 py-2 text-xs font-bold text-white shadow-[0_16px_34px_-10px_rgba(23,37,29,0.42)] backdrop-blur-md lg:flex"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#A6D957] text-[#17251D]">
+              <QrCode className="h-3.5 w-3.5" />
+            </span>
+            QR Verified
+          </motion.div>
+
+          {/* Soft glow directly under preview */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-10 -bottom-6 -z-0 h-24 rounded-full bg-[#A6D957]/30 blur-3xl"
+          />
+
+          <motion.div
+            style={
+              reduced
+                ? undefined
+                : {
+                    rotateX: previewRotateX,
+                    scale: previewScale,
+                    y: previewY,
+                    transformOrigin: 'center top',
+                    transformStyle: 'preserve-3d',
+                  }
+            }
+            className="relative overflow-hidden rounded-3xl border border-white/90 bg-white/90 shadow-[0_24px_60px_-20px_rgba(23,37,29,0.22),0_4px_16px_-4px_rgba(23,37,29,0.06)] ring-1 ring-[#E5EBE3] backdrop-blur-xl"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBE3] bg-[#F4F7F2]/75 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#E5EBE3]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#E5EBE3]" />
@@ -326,25 +556,33 @@ export function LandingPage() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 rounded-xl border border-[#E5EBE3] bg-white p-1">
+              <div className="flex items-center gap-1 rounded-xl border border-[#E5EBE3] bg-white/90 p-1">
                 {[
                   { id: 'overview', label: 'Owner Overview' },
                   { id: 'verify', label: 'UTR Verification' },
                   { id: 'qr', label: 'Member QR Flow' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setPreviewTab(t.id as typeof previewTab)}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                      previewTab === t.id
-                        ? 'bg-[#17251D] text-white'
-                        : 'text-[#68756B] hover:text-[#17251D]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+                ].map((t) => {
+                  const active = previewTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPreviewTab(t.id as typeof previewTab)}
+                      className={`relative rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                        active ? 'text-white' : 'text-[#68756B] hover:text-[#17251D]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="preview-tab-pill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          className="absolute inset-0 -z-0 rounded-lg bg-[#17251D]"
+                        />
+                      )}
+                      <span className="relative z-10">{t.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -353,90 +591,108 @@ export function LandingPage() {
                 {previewTab === 'overview' && (
                   <motion.div
                     key="overview"
-                    initial={{ opacity: 0, y: 6 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className="space-y-5"
                   >
                     <div className="grid gap-3 sm:grid-cols-4">
                       {[
                         {
-                          label: 'Active Members',
-                          value: '184',
-                          note: '94% retention',
-                          cls: 'border-tone-green-border bg-gradient-to-br from-white to-tone-green-bg',
-                        },
-                        {
                           label: 'Monthly Collected',
                           value: '₹2,42,500',
                           note: 'Direct to bank',
-                          cls: 'border-tone-violet-border bg-gradient-to-br from-white to-tone-violet-bg',
+                          dark: true,
+                        },
+                        {
+                          label: 'Active Members',
+                          value: '184',
+                          note: '94% retention',
+                          dark: false,
                         },
                         {
                           label: 'Expiring in 3 Days',
                           value: '7',
                           note: 'Highlighted automatically',
-                          cls: 'border-tone-amber-border bg-gradient-to-br from-white to-tone-amber-bg',
+                          dark: false,
                         },
                         {
                           label: 'Pending Review',
                           value: '3',
                           note: 'Awaiting UTR check',
-                          cls: 'border-tone-blue-border bg-gradient-to-br from-white to-tone-blue-bg',
+                          dark: false,
                         },
                       ].map((kpi) => (
                         <div
                           key={kpi.label}
-                          className={`rounded-2xl border p-4 ${kpi.cls}`}
+                          className={`rounded-2xl border p-4 transition-transform duration-200 hover:-translate-y-0.5 ${
+                            kpi.dark
+                              ? 'border-[#17251D] bg-[#17251D] text-white shadow-[0_12px_26px_-10px_rgba(23,37,29,0.5)]'
+                              : 'border-[#E5EBE3] bg-gradient-to-br from-white to-[#F4F7F2]/80 text-[#17251D]'
+                          }`}
                         >
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                          <p
+                            className={`text-[11px] font-semibold uppercase tracking-wider ${
+                              kpi.dark ? 'text-[#A6D957]' : 'text-[#68756B]'
+                            }`}
+                          >
                             {kpi.label}
                           </p>
-                          <p className="mt-1.5 font-display text-2xl font-bold text-primary">
+                          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums">
                             {kpi.value}
                           </p>
-                          <p className="mt-1 text-xs text-muted">{kpi.note}</p>
+                          <p
+                            className={`mt-1 text-xs ${
+                              kpi.dark ? 'text-white/70' : 'text-[#68756B]'
+                            }`}
+                          >
+                            {kpi.note}
+                          </p>
                         </div>
                       ))}
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-5">
-                      <div className="rounded-2xl border border-[#E5EBE3] p-4 md:col-span-3">
+                      <div className="rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/35 p-4 md:col-span-3">
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-bold uppercase tracking-wider text-[#68756B]">
                             6-Month Collection Trend
                           </p>
-                          <span className="rounded-full bg-[#A6D957]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#17251D]">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A6D957]/28 px-2.5 py-0.5 text-[11px] font-semibold text-[#17251D]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
                             Live DB Sync
                           </span>
                         </div>
                         <div className="mt-5 flex h-32 items-end gap-3 px-2">
-                          {[48, 62, 55, 76, 84, 96].map((h, i) => (
-                            <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-                              <div
-                                className="w-full rounded-t-lg transition-all"
-                                style={{
-                                  height: `${h}%`,
-                                  backgroundColor: [
-                                    '#3B82F6',
-                                    '#0EA5E9',
-                                    '#10B981',
-                                    '#7C3AED',
-                                    '#89C734',
-                                    '#16A34A',
-                                  ][i],
+                          {PREVIEW_BARS.map((bar, i) => (
+                            <div key={bar.month} className="flex flex-1 flex-col items-center gap-1.5">
+                              <motion.div
+                                initial={reduced ? false : { scaleY: 0 }}
+                                animate={{ scaleY: 1 }}
+                                transition={{
+                                  duration: 0.5,
+                                  delay: i * 0.05,
+                                  ease: [0.22, 1, 0.36, 1],
                                 }}
+                                style={{ height: `${bar.height}%`, transformOrigin: 'bottom' }}
+                                className={`w-full rounded-t-xl ${bar.className}`}
                               />
-                              <span className="text-[10px] font-medium text-[#68756B]">
-                                {['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]}
+                              <span
+                                className={`text-[10px] font-semibold ${
+                                  i === PREVIEW_BARS.length - 1
+                                    ? 'text-[#17251D]'
+                                    : 'text-[#68756B]'
+                                }`}
+                              >
+                                {bar.month}
                               </span>
                             </div>
                           ))}
                         </div>
                       </div>
 
-                      <div className="rounded-2xl border border-[#E5EBE3] p-4 md:col-span-2">
+                      <div className="rounded-2xl border border-[#E5EBE3] bg-white p-4 md:col-span-2">
                         <p className="text-xs font-bold uppercase tracking-wider text-[#68756B]">
                           Expiring Soon
                         </p>
@@ -448,7 +704,7 @@ export function LandingPage() {
                           ].map((m) => (
                             <div
                               key={m.name}
-                              className="flex items-center justify-between rounded-xl bg-[#F4F7F2] px-3 py-2"
+                              className="flex items-center justify-between rounded-xl border border-[#E5EBE3]/70 bg-[#F4F7F2]/75 px-3 py-2 transition hover:translate-x-0.5 hover:bg-[#F4F7F2]"
                             >
                               <div>
                                 <p className="text-xs font-semibold text-[#17251D]">{m.name}</p>
@@ -468,17 +724,17 @@ export function LandingPage() {
                 {previewTab === 'verify' && (
                   <motion.div
                     key="verify"
-                    initial={{ opacity: 0, y: 6 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
                     className="space-y-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/50 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/60 p-4">
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-[#17251D]">Ananya Kulkarni</span>
-                          <span className="rounded-md bg-white px-2 py-0.5 font-mono text-xs text-[#68756B] border border-[#E5EBE3]">
+                          <span className="rounded-md border border-[#E5EBE3] bg-white px-2 py-0.5 font-mono text-xs text-[#68756B]">
                             IRON-0142
                           </span>
                         </div>
@@ -491,8 +747,8 @@ export function LandingPage() {
                         <span className="rounded-xl border border-[#E5EBE3] bg-white px-3 py-1.5 text-xs font-semibold text-[#17251D]">
                           View Proof
                         </span>
-                        <span className="rounded-xl bg-[#A6D957] px-3 py-1.5 text-xs font-bold text-[#17251D]">
-                          Approve & Activate
+                        <span className="rounded-xl bg-[#A6D957] px-3 py-1.5 text-xs font-bold text-[#17251D] shadow-sm">
+                          Approve &amp; Activate
                         </span>
                       </div>
                     </div>
@@ -506,14 +762,14 @@ export function LandingPage() {
                 {previewTab === 'qr' && (
                   <motion.div
                     key="qr"
-                    initial={{ opacity: 0, y: 6 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
                     className="grid items-center gap-6 sm:grid-cols-2"
                   >
                     <div className="rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/60 p-5 text-center">
-                      <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-2xl border border-[#E5EBE3] bg-white">
+                      <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-2xl border border-[#E5EBE3] bg-white shadow-sm">
                         <QrCode className="h-16 w-16 text-[#17251D]" />
                       </div>
                       <p className="mt-3 text-sm font-bold text-[#17251D]">Scan at Reception</p>
@@ -539,76 +795,137 @@ export function LandingPage() {
                 )}
               </AnimatePresence>
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="border-t border-[#E5EBE3] bg-white px-4 py-20 sm:px-6">
-        <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">
+      {/* Features Section — Clean 3x2 Equal Grid with Balanced 3D Tilt & Frosted Glass */}
+      <section
+        id="features"
+        className="relative overflow-hidden border-t border-[#E5EBE3] bg-white px-4 py-20 sm:px-6"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-24 top-20 h-72 w-72 rounded-full bg-[#A6D957]/12 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-[#17251D]/[0.05] blur-3xl"
+        />
+
+        <div className="relative z-10 mx-auto max-w-6xl">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="max-w-2xl"
+          >
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#E5EBE3] bg-[#F4F7F2] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#17251D]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#A6D957]" />
               Built for real gym floors
             </span>
-            <h2 className="mt-2 font-display text-3xl font-extrabold text-[#17251D] sm:text-4xl">
+            <h2 className="mt-3 font-display text-3xl font-extrabold text-[#17251D] sm:text-4xl">
               Everything you need. Nothing you don&apos;t.
             </h2>
             <p className="mt-3 text-base text-[#68756B]">
               Designed to replace messy paper registers and manual spreadsheets without forcing
               expensive payment gateways.
             </p>
-          </div>
+          </motion.div>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, idx) => {
               const Icon = f.icon;
-              const chipStyles = [
-                'bg-tone-green-chip text-tone-green-text ring-1 ring-tone-green-border',
-                'bg-tone-violet-chip text-tone-violet-text ring-1 ring-tone-violet-border',
-                'bg-tone-blue-chip text-tone-blue-text ring-1 ring-tone-blue-border',
-                'bg-tone-amber-chip text-tone-amber-text ring-1 ring-tone-amber-border',
-                'bg-tone-green-chip text-tone-green-text ring-1 ring-tone-green-border',
-                'bg-tone-red-chip text-tone-red-text ring-1 ring-tone-red-border',
-              ][idx % 6];
               return (
-                <div
+                <TiltCard
                   key={f.title}
-                  className="rounded-2xl border border-[#E5EBE3] bg-[#F4F7F2]/40 p-6 transition hover:border-[#CFD9CC] hover:bg-white hover:shadow-card"
+                  delay={idx * 0.05}
+                  maxTilt={5}
+                  className="group rounded-2xl border border-[#E5EBE3] bg-white/80 p-6 shadow-[0_2px_6px_rgba(23,37,29,0.03),0_12px_28px_-14px_rgba(23,37,29,0.10)] backdrop-blur-md transition-colors hover:border-[#A6D957]/60"
                 >
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${chipStyles}`}>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5EBE3] bg-[#F4F7F2] text-[#17251D] shadow-sm transition duration-200 group-hover:border-[#A6D957] group-hover:bg-[#17251D] group-hover:text-[#A6D957]">
                     <Icon className="h-5 w-5" />
                   </div>
                   <h3 className="mt-4 font-display text-lg font-bold text-[#17251D]">{f.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#68756B]">{f.description}</p>
-                </div>
+                </TiltCard>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* How FitFlow Works */}
-      <section id="how-it-works" className="border-t border-[#E5EBE3] bg-[#F4F7F2] px-4 py-20 sm:px-6">
-        <div className="mx-auto max-w-6xl">
-          <div className="text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">
+      {/* How FitFlow Works — Dark #17251D Showcase Block with Scroll-Drawn Lime Timeline */}
+      <section
+        id="how-it-works"
+        className="border-t border-[#E5EBE3] bg-[#F4F7F2] px-4 py-20 sm:px-6"
+      >
+        <div
+          ref={stepsRef}
+          className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-[#17251D] bg-[#17251D] px-6 py-16 text-white shadow-[0_28px_70px_-24px_rgba(23,37,29,0.55)] sm:px-10 sm:py-20"
+        >
+          {/* Ambient radial lime glows inside dark showcase */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[38rem] -translate-x-1/2 rounded-full bg-[#A6D957]/15 blur-[90px]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 right-[-40px] h-60 w-60 rounded-full bg-[#A6D957]/10 blur-3xl"
+          />
+
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45 }}
+            className="relative z-10 text-center"
+          >
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#A6D957]/30 bg-[#A6D957]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#A6D957]">
               Simple workflow
             </span>
-            <h2 className="mt-2 font-display text-3xl font-extrabold text-[#17251D] sm:text-4xl">
+            <h2 className="mt-3 font-display text-3xl font-extrabold text-white sm:text-4xl">
               Live in your gym in three steps
             </h2>
-          </div>
+            <p className="mx-auto mt-2.5 max-w-xl text-sm text-white/65">
+              Go from paper registers to automated QR onboarding and verified UPI fee tracking in
+              minutes.
+            </p>
+          </motion.div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <div key={s.step} className="card p-6">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#A6D957] font-display text-sm font-extrabold text-[#17251D]">
-                  {s.step}
-                </span>
-                <h3 className="mt-4 font-display text-lg font-bold text-[#17251D]">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#68756B]">{s.description}</p>
-              </div>
-            ))}
+          {/* Horizontal Scroll-Drawn Timeline (desktop) */}
+          <div className="relative z-10 mt-14">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[12%] right-[12%] top-[22px] hidden h-[2px] rounded-full bg-white/15 md:block"
+            >
+              <motion.div
+                className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#16A34A] via-[#A6D957] to-[#A6D957] shadow-[0_0_16px_rgba(166,217,87,0.75)]"
+                style={{ scaleX: reduced ? 1 : timelineScaleX }}
+              />
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-3">
+              {STEPS.map((s, idx) => (
+                <TiltCard
+                  key={s.step}
+                  dark
+                  delay={idx * 0.1}
+                  maxTilt={4}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-md transition-colors hover:border-[#A6D957]/45"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#A6D957] font-display text-sm font-extrabold text-[#17251D] shadow-[0_0_24px_rgba(166,217,87,0.4)]">
+                      {s.step}
+                    </span>
+                    <span className="h-[1px] flex-1 bg-white/10 md:hidden" aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-5 font-display text-lg font-bold text-white">{s.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/70">{s.description}</p>
+                </TiltCard>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -616,7 +933,13 @@ export function LandingPage() {
       {/* Pricing */}
       <section id="pricing" className="border-t border-[#E5EBE3] bg-white px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <div className="mx-auto max-w-2xl text-center">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45 }}
+            className="mx-auto max-w-2xl text-center"
+          >
             <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">
               Transparent pricing
             </span>
@@ -626,77 +949,82 @@ export function LandingPage() {
             <p className="mt-3 text-sm text-[#68756B]">
               All plans include private invite-code onboarding and zero per-transaction fees.
             </p>
-          </div>
+          </motion.div>
 
           <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {PRICING_TIERS.map((tier) => (
-              <div
+            {PRICING_TIERS.map((tier, idx) => (
+              <TiltCard
                 key={tier.name}
-                className={`flex flex-col justify-between rounded-2xl border p-7 ${
+                dark={tier.featured}
+                delay={idx * 0.08}
+                maxTilt={4}
+                className={`flex flex-col rounded-2xl border p-7 ${
                   tier.featured
-                    ? 'border-[#17251D] bg-[#17251D] text-white shadow-elevated'
-                    : 'border-[#E5EBE3] bg-[#F4F7F2]/40 text-[#17251D]'
+                    ? 'border-[#17251D] bg-[#17251D] text-white shadow-[0_24px_54px_-18px_rgba(23,37,29,0.55)] ring-1 ring-[#A6D957]/30'
+                    : 'border-[#E5EBE3] bg-[#F4F7F2]/55 text-[#17251D] shadow-[0_10px_28px_-16px_rgba(23,37,29,0.12)]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3
-                      className={`font-display text-lg font-bold ${
-                        tier.featured ? 'text-white' : 'text-[#17251D]'
-                      }`}
-                    >
-                      {tier.name}
-                    </h3>
-                    {tier.featured && (
-                      <span className="rounded-full bg-[#A6D957] px-2.5 py-0.5 text-[11px] font-bold text-[#17251D]">
-                        Most Popular
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="font-display text-4xl font-extrabold">{tier.price}</span>
-                    {tier.period && (
-                      <span
-                        className={`text-sm ${
-                          tier.featured ? 'text-white/70' : 'text-[#68756B]'
+                <div className="flex h-full flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h3
+                        className={`font-display text-lg font-bold ${
+                          tier.featured ? 'text-white' : 'text-[#17251D]'
                         }`}
                       >
-                        {tier.period}
-                      </span>
-                    )}
+                        {tier.name}
+                      </h3>
+                      {tier.featured && (
+                        <span className="rounded-full bg-[#A6D957] px-2.5 py-0.5 text-[11px] font-bold text-[#17251D]">
+                          Most Popular
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-baseline gap-1">
+                      <span className="font-display text-4xl font-extrabold">{tier.price}</span>
+                      {tier.period && (
+                        <span
+                          className={`text-sm ${
+                            tier.featured ? 'text-white/70' : 'text-[#68756B]'
+                          }`}
+                        >
+                          {tier.period}
+                        </span>
+                      )}
+                    </div>
+
+                    <p
+                      className={`mt-3 text-sm ${
+                        tier.featured ? 'text-white/80' : 'text-[#68756B]'
+                      }`}
+                    >
+                      {tier.description}
+                    </p>
+
+                    <ul className="mt-6 space-y-2.5 text-sm">
+                      {tier.items.map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <Check
+                            className={`mt-0.5 h-4 w-4 shrink-0 ${
+                              tier.featured ? 'text-[#A6D957]' : 'text-[#16A34A]'
+                            }`}
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
-                  <p
-                    className={`mt-3 text-sm ${
-                      tier.featured ? 'text-white/80' : 'text-[#68756B]'
-                    }`}
+                  <Link
+                    to="/register"
+                    className={`mt-8 w-full ${tier.featured ? 'btn-accent' : 'btn-primary'}`}
                   >
-                    {tier.description}
-                  </p>
-
-                  <ul className="mt-6 space-y-2.5 text-sm">
-                    {tier.items.map((item) => (
-                      <li key={item} className="flex items-start gap-2.5">
-                        <Check
-                          className={`mt-0.5 h-4 w-4 shrink-0 ${
-                            tier.featured ? 'text-[#A6D957]' : 'text-[#16A34A]'
-                          }`}
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                    Request Access
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </div>
-
-                <Link
-                  to="/register"
-                  className={`mt-8 w-full ${tier.featured ? 'btn-accent' : 'btn-primary'}`}
-                >
-                  Request Access
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
+              </TiltCard>
             ))}
           </div>
         </div>
@@ -705,18 +1033,33 @@ export function LandingPage() {
       {/* FAQ */}
       <section id="faq" className="border-t border-[#E5EBE3] bg-[#F4F7F2] px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="text-center">
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.45 }}
+            className="text-center"
+          >
             <span className="text-xs font-bold uppercase tracking-widest text-[#68756B]">FAQ</span>
             <h2 className="mt-2 font-display text-3xl font-extrabold text-[#17251D]">
               Frequently asked questions
             </h2>
-          </div>
+          </motion.div>
 
           <div className="mt-10 space-y-3">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="card overflow-hidden">
+                <motion.div
+                  key={item.q}
+                  initial={reduced ? false : { opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.35, delay: idx * 0.04 }}
+                  className={`card overflow-hidden transition-colors ${
+                    isOpen ? 'border-[#A6D957]/60 shadow-[0_10px_26px_-14px_rgba(23,37,29,0.14)]' : ''
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
@@ -725,7 +1068,7 @@ export function LandingPage() {
                     <span className="text-sm font-bold text-[#17251D]">{item.q}</span>
                     <ChevronDown
                       className={`h-4 w-4 shrink-0 text-[#68756B] transition-transform duration-200 ${
-                        isOpen ? 'rotate-180' : ''
+                        isOpen ? 'rotate-180 text-[#17251D]' : ''
                       }`}
                     />
                   </button>
@@ -735,7 +1078,7 @@ export function LandingPage() {
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
                         <p className="border-t border-[#E5EBE3] px-5 py-4 text-sm leading-relaxed text-[#68756B]">
@@ -744,7 +1087,7 @@ export function LandingPage() {
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               );
             })}
           </div>
