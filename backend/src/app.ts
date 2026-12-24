@@ -15,8 +15,12 @@ import publicRoutes from './routes/public.routes.js';
 import superAdminRoutes from './routes/superAdmin.routes.js';
 import accessRoutes from './routes/access.routes.js';
 
+import { supabaseAdmin } from './config/supabase.js';
+import { createSchemaChecker } from './utils/schemaCheck.js';
+
 export function createApp() {
   const app = express();
+  const checkDatabaseSchema = createSchemaChecker(supabaseAdmin);
 
   app.set('trust proxy', 1);
   app.use(helmet());
@@ -40,8 +44,9 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', generalApiLimiter);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  app.get('/api/health', async (_req, res) => {
+    const schema_ok = await checkDatabaseSchema();
+    res.json({ status: 'ok', schema_ok, timestamp: new Date().toISOString() });
   });
 
   app.use('/api/auth', authRoutes);
