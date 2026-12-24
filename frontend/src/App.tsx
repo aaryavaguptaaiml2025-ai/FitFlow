@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
@@ -9,23 +9,69 @@ import { AppLayout } from './components/layout/AppLayout';
 import { FitFlowLogo } from './components/brand/FitFlowLogo';
 import { Spinner } from './components/ui/Spinner';
 import { StatusBadge } from './components/ui/Badge';
-import { LandingPage } from './pages/public/LandingPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterOwnerPage } from './pages/auth/RegisterOwnerPage';
-import { SuperAdminPage } from './pages/admin/SuperAdminPage';
-import { OverviewPage } from './pages/owner/OverviewPage';
-import { MembersPage } from './pages/owner/MembersPage';
-import { MemberProfilePage } from './pages/owner/MemberProfilePage';
-import { PlansPage } from './pages/owner/PlansPage';
-import { PaymentsPage } from './pages/owner/PaymentsPage';
-import { PendingVerificationPage } from './pages/owner/PendingVerificationPage';
-import { ReportsPage } from './pages/owner/ReportsPage';
-import { SettingsPage } from './pages/owner/SettingsPage';
-import { AccessControlPage } from './pages/owner/AccessControlPage';
-import { AccessTerminalPage } from './pages/owner/AccessTerminalPage';
-import { PublicRegisterPage } from './pages/public/PublicRegisterPage';
-import { MemberPaymentPage } from './pages/public/MemberPaymentPage';
-import { MemberAccessPage } from './pages/public/MemberAccessPage';
+import { lazyWithReload } from './lib/lazyWithReload';
+
+const LandingPage = lazyWithReload(() =>
+  import('./pages/public/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const LoginPage = lazyWithReload(() =>
+  import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterOwnerPage = lazyWithReload(() =>
+  import('./pages/auth/RegisterOwnerPage').then((m) => ({ default: m.RegisterOwnerPage }))
+);
+const SuperAdminPage = lazyWithReload(() =>
+  import('./pages/admin/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage }))
+);
+const OverviewPage = lazyWithReload(() =>
+  import('./pages/owner/OverviewPage').then((m) => ({ default: m.OverviewPage }))
+);
+const MembersPage = lazyWithReload(() =>
+  import('./pages/owner/MembersPage').then((m) => ({ default: m.MembersPage }))
+);
+const MemberProfilePage = lazyWithReload(() =>
+  import('./pages/owner/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
+);
+const PlansPage = lazyWithReload(() =>
+  import('./pages/owner/PlansPage').then((m) => ({ default: m.PlansPage }))
+);
+const PaymentsPage = lazyWithReload(() =>
+  import('./pages/owner/PaymentsPage').then((m) => ({ default: m.PaymentsPage }))
+);
+const PendingVerificationPage = lazyWithReload(() =>
+  import('./pages/owner/PendingVerificationPage').then((m) => ({
+    default: m.PendingVerificationPage,
+  }))
+);
+const ReportsPage = lazyWithReload(() =>
+  import('./pages/owner/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+const SettingsPage = lazyWithReload(() =>
+  import('./pages/owner/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const AccessControlPage = lazyWithReload(() =>
+  import('./pages/owner/AccessControlPage').then((m) => ({ default: m.AccessControlPage }))
+);
+const AccessTerminalPage = lazyWithReload(() =>
+  import('./pages/owner/AccessTerminalPage').then((m) => ({ default: m.AccessTerminalPage }))
+);
+const PublicRegisterPage = lazyWithReload(() =>
+  import('./pages/public/PublicRegisterPage').then((m) => ({ default: m.PublicRegisterPage }))
+);
+const MemberPaymentPage = lazyWithReload(() =>
+  import('./pages/public/MemberPaymentPage').then((m) => ({ default: m.MemberPaymentPage }))
+);
+const MemberAccessPage = lazyWithReload(() =>
+  import('./pages/public/MemberAccessPage').then((m) => ({ default: m.MemberAccessPage }))
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F4F7F2]">
+      <Spinner label="Loading..." />
+    </div>
+  );
+}
 
 function GymActivationGate() {
   const { gym, refreshProfile, signOut } = useAuth();
@@ -119,7 +165,8 @@ export function App() {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            <Routes>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
               {/* Public Commercial Landing Page */}
               <Route path="/" element={<LandingPage />} />
 
@@ -221,7 +268,8 @@ export function App() {
               />
 
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>
